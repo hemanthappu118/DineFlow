@@ -1,0 +1,80 @@
+const http = require('http');
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const mongoose = require('mongoose');
+
+const config = require('./config/env');
+const connectDB = require('./config/db');
+const { initSocket } = require('./sockets');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+
+const app = express();
+const server = http.createServer(app);
+
+// Initialize Socket.IO with the HTTP server
+initSocket(server);
+
+// Middleware: Enable CORS for the configured React frontend
+app.use(
+  cors({
+    origin: config.clientUrl,
+    credentials: true,
+  })
+);
+
+// Middleware: Parse incoming JSON and URL-encoded payloads
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Static hosting for uploaded menu item images
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Root welcome route
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Welcome to DineFlow Smart Restaurant Management System API',
+    version: '1.0.0',
+  });
+});
+
+// Health check route verifying Express and MongoDB status
+app.get('/api/health', (req, res) => {
+  const readyStates = {
+    0: 'disconnected',
+    1: 'connected',
+    2: 'connecting',
+    3: 'disconnecting',
+  };
+
+  const dbStateCode = mongoose.connection.readyState;
+
+  res.status(dbStateCode === 1 ? 200 : 503).json({
+    success: dbStateCode === 1,
+    service: 'DineFlow Backend API',
+    environment: config.nodeEnv,
+    database: {
+      status: readyStates[dbStateCode] || 'unknown',
+      name: mongoose.connection.name || null,
+      host: mongoose.connection.host || null,
+    },
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// 404 & global error handling
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+// Connect to MongoDB and start listening
+const startServer = async () => {
+  await connectDB();
+  server.listen(config.port, () => {
+    console.log(
+      `[DineFlow Server] Running in ${config.nodeEnv} mode on http://localhost:${config.port}`
+    );
+  });
+};
+
+startServer();
