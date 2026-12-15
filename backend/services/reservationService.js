@@ -1,0 +1,128 @@
+const Reservation = require('../models/Reservation');
+const Table = require('../models/Table');
+const { generateReservationCode } = require('../utils/codeGenerator');
+
+/**
+ * Converts "HH:mm" string into total minutes from midnight.
+ */
+const parseTimeToMinutes = (timeStr) => {
+  const [hours, minutes] = timeStr.split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+/**
+ * Checks whether a requested table & time window overlaps with any existing
+ * active ('confirmed' or 'seated') reservation on the same date.
+ */
+const findOverlappingReservation = async ({
+  tableId,
+  reservationDate,
+  timeSlot,
+  durationMinutes = 90,
+  excludeReservationId = null,
+}) => {
+  const newStart = parseTimeToMinutes(timeSlot);
+  const newEnd = newStart + durationMinutes;
+
+  const query = {
+    table: tableId,
+    reservationDate,
+    status: { $in: ['confirmed', 'seated'] },
+  };
+
+  if (excludeReservationId) {
+    query._id = { $ne: excludeReservationId };
+  }
+
+  const existingReservations = await Reservation.find(query);
+
+  for (const existing of existingReservations) {
+    const existingStart = parseTimeToMinutes(existing.timeSlot);
+    const existingEnd = existingStart + (existing.durationMinutes || 90);
+
+    // Two intervals [a, b) and [c, d) overlap if a < d && c < b
+    if (newStart < existingEnd && existingStart < newEnd) {
+      return existing;
+    }
+  }
+
+  return null;
+};
+
+/**
+ * Creates a validated table reservation in MongoDB.
+ */
+const createValidatedReservation = async (payload, user = null) => {
+  const {
+    tableId,
+    partySize,
+    reservationDate,
+    timeSlot,
+    durationMinutes = 90,
+    customerName,
+    customerPhone,
+    customerEmail = '',
+    specialRequests = '',
+  } = payload;
+
+  const table = await Table.findById(tableId);
+  if (!table) {
+    const err = new Error('Selected restaurant table was not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  // Business Rule 1: Table capacity check
+  if (Number(partySize) > table.capacity) {
+    const err = new Error(
+      `Table ${table.tableNumber} accommodates up to ${table.capacity} guests, which is smaller than your party of ${partySize}.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Business Rule 2: Prevent overlapping reservations on the same table & date
+  const conflict = await findOverlappingReservation({
+    tableId: table._id,
+    reservationDate,
+    timeSlot,
+    durationMinutes: Number(durationMinutes),
+  });
+
+  if (conflict) {
+    const err = new Error(
+      `Table ${table.tableNumber} is already reserved around ${conflict.timeSlot} on ${reservationDate}. Please select another time slot or table.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
+  // Generate unique reservation code
+  let reservationCode = generateReservationCode();
+  while (await Reservation.exists({ reservationCode })) {
+    reservationCode = generateReservationCode();
+  }
+
+  const reservation = await Reservation.create({
+    reservationCode,
+    customer: user ? user._id : null,
+    customerName: customerName || user?.name,
+    customerPhone: customerPhone || user?.phone || '',
+    customerEmail: customerEmail || user?.email || '',
+    table: table._id,
+    partySize: Number(partySize),
+    reservationDate,
+    timeSlot,
+    durationMinutes: Number(durationMinutes),
+    specialRequests,
+    status: 'confirmed',
+  });
+
+  return reservation.populate('table', 'tableNumber capacity location status');
+};
+
+module.exports = {
+  parseTimeToMinutes,
+  findOverlappingReservation,
+  createValidatedReservation,
+};

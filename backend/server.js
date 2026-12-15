@@ -63,6 +63,15 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// API Routes
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/menu', require('./routes/menuRoutes'));
+app.use('/api/tables', require('./routes/tableRoutes'));
+app.use('/api/reservations', require('./routes/reservationRoutes'));
+app.use('/api/orders', require('./routes/orderRoutes'));
+app.use('/api/bills', require('./routes/billingRoutes'));
+app.use('/api/admin', require('./routes/adminRoutes'));
+
 // 404 & global error handling
 app.use(notFoundHandler);
 app.use(errorHandler);
