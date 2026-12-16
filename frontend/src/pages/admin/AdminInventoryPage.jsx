@@ -124,7 +124,7 @@ export default function AdminInventoryPage() {
                 <tr key={item._id}>
                   <td><strong>{item.itemName}</strong></td>
                   <td>{item.category}</td>
-                  <td>{item.quantity} {item.unit}</td>
+                  <td>{Number(Number(item.quantity).toFixed(2))} {item.unit}</td>
                   <td>{item.minThreshold} {item.unit}</td>
                   <td>₹{Number(item.costPerUnit).toFixed(0)}</td>
                   <td>{item.supplier || '—'}</td>

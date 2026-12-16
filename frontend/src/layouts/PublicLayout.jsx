@@ -66,9 +66,9 @@ export default function PublicLayout() {
             <NavLink to="/track-order" className="nav-link">Track Order</NavLink>
           </nav>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <div className="navbar-actions">
             {tableContext && (
-              <span className="badge badge-warning" title="Active QR Table">
+              <span className="badge badge-warning qr-table-chip" title="Active QR Table">
                 <QrCode size={13} /> Table {tableContext.tableNumber}
                 <button
                   onClick={() => setTableContext(null)}
@@ -80,14 +80,14 @@ export default function PublicLayout() {
               </span>
             )}
 
-            <Link to="/wishlist" className="btn btn-outline btn-sm" title="Saved Wishlist">
+            <Link to="/wishlist" className="btn btn-outline btn-sm" title="Saved Wishlist" aria-label="Wishlist">
               <Heart size={16} color={wishlistCount > 0 ? '#ef4444' : 'currentColor'} fill={wishlistCount > 0 ? '#ef4444' : 'none'} />
               {wishlistCount > 0 && <span>{wishlistCount}</span>}
             </Link>
 
-            <Link to="/cart" className="btn btn-outline btn-sm" style={{ position: 'relative' }}>
+            <Link to="/cart" className="btn btn-outline btn-sm" style={{ position: 'relative' }} aria-label="Cart">
               <ShoppingCart size={16} />
-              <span>Cart</span>
+              <span className="desktop-nav">Cart</span>
               {cartCount > 0 && (
                 <span
                   style={{
@@ -105,16 +105,16 @@ export default function PublicLayout() {
             </Link>
 
             {isAuthenticated ? (
-              <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="desktop-nav desktop-auth-actions">
                 <Link to={dashboardPath} className="btn btn-primary btn-sm">
                   <LayoutDashboard size={15} /> {user.role === 'customer' ? 'Portal' : `${user.role} Desk`}
                 </Link>
-                <button className="btn btn-outline btn-sm" onClick={handleLogout} title="Logout">
+                <button className="btn btn-outline btn-sm" onClick={handleLogout} title="Logout" aria-label="Logout">
                   <LogOut size={15} />
                 </button>
               </div>
             ) : (
-              <div className="desktop-nav" style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className="desktop-nav desktop-auth-actions">
                 <Link to="/login" className="btn btn-outline btn-sm">Login</Link>
                 <Link to="/register" className="btn btn-primary btn-sm">Register</Link>
               </div>

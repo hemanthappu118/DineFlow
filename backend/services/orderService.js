@@ -232,10 +232,11 @@ const createOrderWithKot = async (payload, actor = null) => {
     }
   }
 
-  // Deduct inventory quantities
+  // Deduct inventory quantities cleanly rounded to 2 decimal places
   for (const { doc, needed } of inventoryDeductions.values()) {
+    const nextQty = Math.max(0, Math.round((doc.quantity - needed) * 100) / 100);
     await Inventory.findByIdAndUpdate(doc._id, {
-      $inc: { quantity: -needed },
+      quantity: nextQty,
     });
   }
 

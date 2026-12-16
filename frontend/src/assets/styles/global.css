@@ -411,6 +411,19 @@ img {
   flex-wrap: wrap;
 }
 
+.desktop-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .nav-link {
   color: var(--text-secondary);
   font-size: 0.92rem;
@@ -573,7 +586,16 @@ img {
   }
 
   .desktop-nav {
-    display: none;
+    display: none !important;
+  }
+
+  .navbar-inner {
+    min-height: 60px;
+    gap: 0.5rem;
+  }
+
+  .qr-table-chip {
+    display: none !important;
   }
 
   .sidebar {

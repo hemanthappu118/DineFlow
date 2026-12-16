@@ -115,12 +115,18 @@ export default function OrderTrackingPage() {
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ fontWeight: 700, fontSize: '1.08rem' }}>
-            Subtotal: <span style={{ color: 'var(--accent-gold)' }}>₹{Number(order.totalAmount).toFixed(2)}</span>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '1.08rem' }}>
+              Total Payable: <span style={{ color: 'var(--accent-gold)' }}>₹{Number(order.totalAmount).toFixed(2)}</span>
+            </div>
+            <small style={{ color: 'var(--text-muted)' }}>
+              Payment: {order.paymentMethod?.toUpperCase()} ({order.paymentStatus})
+              {order.discountAmount > 0 ? ` · Saved ₹${Number(order.discountAmount).toFixed(2)}` : ''}
+            </small>
           </div>
           {bill && (
             <button className="btn btn-primary btn-sm" onClick={() => setShowBill(true)}>
-              <Receipt size={15} /> View Bill ({bill.paymentStatus})
+              <Receipt size={15} /> View / Print Bill ({bill.paymentStatus})
             </button>
           )}
         </div>

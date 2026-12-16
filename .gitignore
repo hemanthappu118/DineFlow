@@ -18,9 +18,11 @@ build/
 *.log
 npm-debug.log*
 
-# Uploads (keep folder, ignore user uploaded files)
+# Uploads (keep seeded dish assets, ignore user uploaded files)
 backend/uploads/*
 !backend/uploads/.gitkeep
+!backend/uploads/dishes/
+!backend/uploads/seed/
 
 # OS & Editor
 .DS_Store

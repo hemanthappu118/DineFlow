@@ -102,6 +102,7 @@ export default function FoodDetailsPage() {
               type="button"
               className="btn btn-outline btn-sm"
               onClick={handleWishlist}
+              aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
               style={{ color: wishlisted ? '#ef4444' : undefined }}
             >
               <Heart size={16} fill={wishlisted ? '#ef4444' : 'none'} />

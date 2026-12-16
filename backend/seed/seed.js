@@ -417,7 +417,7 @@ const runSeed = async () => {
       spiceLevel: 'Spicy',
       preparationTime: 14,
       description: 'Crispy cauliflower florets tossed in tangy soy-garlic-ginger Indo-Chinese glaze.',
-      image: wmPhoto('Gobi_Manchurian_(Indo-Chinese_dish).jpg'),
+      image: wmPhoto('Gobi_Manchurian.jpg'),
       tags: ['indo-chinese', 'spicy', 'bestseller'],
     },
     {
@@ -484,7 +484,7 @@ const runSeed = async () => {
       spiceLevel: 'Medium',
       preparationTime: 14,
       description: 'Soft warm corn tortillas filled with grilled spiced meat, cilantro, lime, and salsa.',
-      image: wmPhoto('Tacos_de_Asada.jpg'),
+      image: wmPhoto('Tacos_al_pastor.jpg'),
       tags: ['tacos', 'mexican', 'popular'],
     },
     {
@@ -832,7 +832,7 @@ const runSeed = async () => {
       spiceLevel: 'Medium',
       preparationTime: 16,
       description: 'Warm rice topped with seasoned spinach, carrots, mushrooms, sunny egg, and gochujang.',
-      image: wmPhoto('Bibimbap_(2).jpg'),
+      image: wmPhoto('Dolsot-bibimbap.jpg'),
       tags: ['bibimbap', 'rice-bowl', 'korean'],
     },
     {
@@ -875,24 +875,41 @@ const runSeed = async () => {
     }
   }
 
+  const fs = require('fs');
+  const path = require('path');
+  const dishesDir = path.join(__dirname, '../uploads/dishes');
+  const slugify = (text) =>
+    text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+
   const menuMap = {};
   for (const item of menuData) {
+    const localSlugFile = `${slugify(item.name)}.jpg`;
+    const hasLocalCached = fs.existsSync(path.join(dishesDir, localSlugFile));
+    const resolvedImage = hasLocalCached ? `/uploads/dishes/${localSlugFile}` : item.image;
+
     let existing = await MenuItem.findOne({ name: item.name });
     if (!existing) {
-      existing = await MenuItem.create(item);
+      existing = await MenuItem.create({ ...item, image: resolvedImage });
       console.log(`[Seed] Created menu item: ${item.name} (${item.cuisine} · ₹${item.price})`);
     } else {
-      // Upgrade existing seeded item if it still points to old local SVG placeholder or lacks cuisine
-      const needsPhotoUpgrade = !existing.image || existing.image.startsWith('/uploads/seed/');
-      if (needsPhotoUpgrade || !existing.cuisine) {
+      // Upgrade existing seeded item if it still points to old SVG, failed remote URL, or lacks local cached image
+      const needsUpgrade =
+        !existing.image ||
+        existing.image.startsWith('/uploads/seed/') ||
+        existing.image.includes('Gobi_Manchurian_(Indo-Chinese_dish)') ||
+        existing.image.includes('Tacos_de_Asada') ||
+        existing.image.includes('Bibimbap_(2)') ||
+        (hasLocalCached && existing.image.startsWith('http'));
+
+      if (needsUpgrade || !existing.cuisine) {
         existing.cuisine = item.cuisine;
         existing.category = item.category;
         existing.price = item.price;
         existing.description = item.description;
         existing.isPopular = item.isPopular;
         existing.spiceLevel = item.spiceLevel;
-        if (needsPhotoUpgrade) {
-          existing.image = item.image;
+        if (needsUpgrade) {
+          existing.image = resolvedImage;
         }
         await existing.save();
         console.log(`[Seed] Upgraded seeded item: ${item.name}`);

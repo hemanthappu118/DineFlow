@@ -190,7 +190,7 @@ export default function AdminDashboard() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
             {lowStockItems.map((inv) => (
               <span key={inv._id} className="badge badge-danger">
-                {inv.itemName}: {inv.quantity} {inv.unit} (Min: {inv.minThreshold})
+                {inv.itemName}: {Number(Number(inv.quantity).toFixed(2))} {inv.unit} (Min: {inv.minThreshold})
               </span>
             ))}
           </div>

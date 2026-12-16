@@ -148,7 +148,9 @@ export default function KitchenBoardPage({ mode = 'all', title = 'Kitchen Displa
                       {kot.kotNumber} · {kot.orderNumber}
                     </div>
                     <h2 style={{ fontSize: '1.3rem', color: 'var(--accent-gold)' }}>
-                      Table {kot.tableNumber}
+                      {['Delivery', 'Takeaway'].includes(kot.tableNumber)
+                        ? kot.tableNumber
+                        : `Table ${kot.tableNumber}`}
                     </h2>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.3rem' }}>

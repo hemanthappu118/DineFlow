@@ -120,7 +120,7 @@ export default function WaiterBillingPage() {
             >
               {orders.map((o) => (
                 <option key={o._id} value={o._id}>
-                  {o.orderNumber} — Table {o.tableNumber} — ₹{Number(o.totalAmount).toFixed(2)} ({o.status})
+                  {o.orderNumber} — {['Delivery', 'Takeaway'].includes(o.tableNumber) ? o.tableNumber : `Table ${o.tableNumber}`} — ₹{Number(o.totalAmount).toFixed(2)} ({o.status})
                 </option>
               ))}
             </select>
