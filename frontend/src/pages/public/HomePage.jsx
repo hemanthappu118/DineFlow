@@ -79,6 +79,9 @@ export default function HomePage() {
               <Link to="/menu" className="btn btn-primary btn-lg">
                 Explore Full Menu <ArrowRight size={18} />
               </Link>
+              <Link to="/scan" className="btn btn-secondary btn-lg">
+                <QrCode size={18} /> Scan Table QR
+              </Link>
               <Link to="/reserve" className="btn btn-outline btn-lg">
                 <CalendarCheck size={18} /> Reserve a Table
               </Link>

@@ -20,13 +20,13 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 ---
 
 ## 3. Menu & Categories (`/api/menu`)
-- `GET /api/menu/categories` — List all 11 food categories (`?activeOnly=true`).
+- `GET /api/menu/categories` — List all 14 food categories (`?activeOnly=true`).
 - `POST /api/menu/categories` *(Admin)* — Create category.
 - `PUT /api/menu/categories/:id` *(Admin)* — Update category.
 - `DELETE /api/menu/categories/:id` *(Admin)* — Delete category (blocked if linked items exist).
 - `GET /api/menu/items` — List menu items (`?search=&category=&cuisine=&isVeg=&isPopular=&minPrice=&maxPrice=&availableOnly=&sort=`). Supports 8 cuisines (`Indian`, `Italian`, `Chinese`, `Mexican`, `Japanese`, `Thai`, `American`, `Korean`).
-- `GET /api/menu/items/:id` — Get single dish details.
-- `POST /api/menu/items` *(Admin, multipart/form-data)* — Create dish with `cuisine`, `spiceLevel`, `isPopular`, and optional `imageFile` upload (`JPG/PNG/WEBP`, max 3MB).
+- `GET /api/menu/items/:id` — Get single dish details including `ingredientsText`.
+- `POST /api/menu/items` *(Admin, multipart/form-data)* — Create dish with `cuisine`, `spiceLevel`, `isPopular`, `ingredientsText`, and optional `imageFile` upload (`JPG/PNG/WEBP`, max 3MB).
 - `PUT /api/menu/items/:id` *(Admin, multipart/form-data)* — Update dish and/or replace image.
 - `DELETE /api/menu/items/:id` *(Admin)* — Delete dish.
 
@@ -34,6 +34,7 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 
 ## 4. Tables & QR Codes (`/api/tables`)
 - `GET /api/tables` — List all tables with status, capacity, location, and active order.
+- `GET /api/tables/qr-reservation` — Public Reservation QR endpoint; returns the restaurant's reservation QR code (`DINEFLOW-RESERVE`) and PNG data URL.
 - `GET /api/tables/qr/:qrIdentifier` — Public QR validation endpoint; returns verified table context or `404`.
 - `POST /api/tables` *(Admin)* — Create table and auto-generate QR identifier & PNG data URL.
 - `PUT /api/tables/:id` *(Admin)* — Update table metadata.
@@ -44,6 +45,7 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 ---
 
 ## 5. Reservations (`/api/reservations`)
+- `GET /api/reservations/availability` — Check live table availability for `?date=YYYY-MM-DD&timeSlot=HH:mm&partySize=N&durationMinutes=90`.
 - `POST /api/reservations` *(Optional Auth)* — Create table reservation for guest or logged-in customer. Validates `partySize <= table.capacity` and prevents overlapping time slots (`409`).
 - `GET /api/reservations/lookup/:code` — Public lookup by `RES-XXXXXX` code.
 - `PATCH /api/reservations/:id/cancel` *(Owner / Staff / Guest with matching code + phone)* — Cancel reservation.

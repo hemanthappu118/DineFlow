@@ -1,7 +1,36 @@
 const Reservation = require('../models/Reservation');
 const Table = require('../models/Table');
-const { createValidatedReservation } = require('../services/reservationService');
+const {
+  createValidatedReservation,
+  getTablesAvailabilityForSlot,
+} = require('../services/reservationService');
 const { emitSocketEvent } = require('../sockets');
+
+/**
+ * GET /api/reservations/availability
+ * Returns table availability for a specific date, timeSlot, durationMinutes, and partySize.
+ */
+const getAvailability = async (req, res, next) => {
+  try {
+    const {
+      date = new Date().toISOString().slice(0, 10),
+      timeSlot = '19:30',
+      durationMinutes = 90,
+      partySize = 2,
+    } = req.query;
+
+    const tables = await getTablesAvailabilityForSlot({
+      reservationDate: date,
+      timeSlot,
+      durationMinutes: Number(durationMinutes),
+      partySize: Number(partySize),
+    });
+
+    res.json({ success: true, date, timeSlot, partySize: Number(partySize), tables });
+  } catch (error) {
+    next(error);
+  }
+};
 
 /**
  * POST /api/reservations
@@ -178,6 +207,7 @@ const updateReservationStatus = async (req, res, next) => {
 };
 
 module.exports = {
+  getAvailability,
   createReservation,
   lookupReservation,
   getMyReservations,

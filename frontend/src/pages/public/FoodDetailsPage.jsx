@@ -112,9 +112,16 @@ export default function FoodDetailsPage() {
           <div style={{ fontSize: '1.55rem', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: '0.85rem' }}>
             ₹{Number(item.price).toFixed(2)}
           </div>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             {item.description}
           </p>
+
+          {item.ingredientsText && (
+            <div style={{ padding: '0.7rem 0.9rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.85rem', marginBottom: '1.15rem' }}>
+              <strong style={{ color: 'var(--accent-gold)' }}>Key Ingredients:</strong>{' '}
+              <span style={{ color: 'var(--text-secondary)' }}>{item.ingredientsText}</span>
+            </div>
+          )}
 
           <div className="form-group">
             <label className="form-label">Special Kitchen Instructions (optional)</label>

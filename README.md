@@ -125,10 +125,14 @@ Created safely by `npm run seed` (with bcrypt-hashed passwords; never used in pr
 ## International Menu Highlights
 
 - **8 Cuisines**: Indian, Italian, Chinese, Mexican, Japanese, Thai, American, Korean
-- **11 Categories**: Starters, Main Course, Biryani & Rice, Pizza, Pasta, Burgers & Sandwiches, Noodles, Soups, Salads, Desserts, Beverages
+- **14 Categories**: Starters, Soups, Salads, Main Course, Rice & Biryani, Breads, Pizza, Pasta, Burgers & Sandwiches, Noodles, Seafood, Desserts, Beverages, Snacks & Sides
 - **Promo Codes for Checkout**:
   - `DINE10` — 10% off on orders ≥ ₹499
   - `WELCOME50` — ₹50 off on orders ≥ ₹299
+
+## QR Code Camera Scanning Note
+- Camera-based QR scanning (`/scan`) uses `html5-qrcode` via `navigator.mediaDevices.getUserMedia`.
+- Modern mobile and desktop browsers require **HTTPS** (or `http://localhost`) to grant camera permission. If testing without a camera or over plain HTTP LAN IP, use the **Scan QR Image File** upload or **Manual QR Code Fallback** right on `/scan`.
 
 ---
 

@@ -121,8 +121,51 @@ const createValidatedReservation = async (payload, user = null) => {
   return reservation.populate('table', 'tableNumber capacity location status');
 };
 
+/**
+ * Returns all restaurant tables annotated with availability for a given
+ * reservationDate, timeSlot, durationMinutes, and partySize.
+ */
+const getTablesAvailabilityForSlot = async ({
+  reservationDate,
+  timeSlot,
+  durationMinutes = 90,
+  partySize = 2,
+}) => {
+  const tables = await Table.find().sort({ tableNumber: 1 });
+  const results = [];
+
+  for (const table of tables) {
+    const fitsPartySize = Number(partySize) <= table.capacity;
+    let conflict = null;
+
+    if (reservationDate && timeSlot) {
+      conflict = await findOverlappingReservation({
+        tableId: table._id,
+        reservationDate,
+        timeSlot,
+        durationMinutes: Number(durationMinutes),
+      });
+    }
+
+    results.push({
+      _id: table._id,
+      tableNumber: table.tableNumber,
+      capacity: table.capacity,
+      location: table.location,
+      status: table.status,
+      fitsPartySize,
+      isReservedForSlot: Boolean(conflict),
+      isAvailableForSlot: fitsPartySize && !conflict,
+      conflictTimeSlot: conflict ? conflict.timeSlot : null,
+    });
+  }
+
+  return results;
+};
+
 module.exports = {
   parseTimeToMinutes,
   findOverlappingReservation,
   createValidatedReservation,
+  getTablesAvailabilityForSlot,
 };

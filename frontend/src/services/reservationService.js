@@ -1,6 +1,8 @@
 import api from './api';
 
 export const reservationService = {
+  checkAvailability: (params = {}) =>
+    api.get('/reservations/availability', { params }).then((res) => res.data),
   createReservation: (payload) =>
     api.post('/reservations', payload).then((res) => res.data),
   lookupByCode: (code) =>

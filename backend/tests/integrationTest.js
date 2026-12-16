@@ -52,12 +52,17 @@ async function runTests() {
   assert.strictEqual(custKitchen.status, 403);
   console.log('[PASS] 3. RBAC & Unauthorized access blocked (401/403)');
 
-  // 4. QR Table Validation & Temporary Test Table Creation
+  // 4. QR Table Validation, Reservation QR & Temporary Test Table Creation
   const qrValid = await request('GET', '/tables/qr/TBL-T01-QR');
   assert.strictEqual(qrValid.status, 200);
   assert.strictEqual(qrValid.data.table.tableNumber, 'T-01');
   const qrInvalid = await request('GET', '/tables/qr/INVALID-QR-999');
   assert.strictEqual(qrInvalid.status, 404);
+
+  const resQr = await request('GET', '/tables/qr-reservation');
+  assert.strictEqual(resQr.status, 200);
+  assert.strictEqual(resQr.data.qrIdentifier, 'DINEFLOW-RESERVE');
+  assert.ok(resQr.data.qrCodeDataUrl.startsWith('data:image/png;base64,'));
 
   const testTableRes = await request(
     'POST',
@@ -69,7 +74,15 @@ async function runTests() {
   const testTable = testTableRes.data.table;
   console.log('[PASS] 4. Table QR code validation & creation works');
 
-  // 5. Menu Fetch, Cuisine, Price & Search Filtering
+  // 5. Menu Fetch, 8 Cuisines, 14 Categories, Veg & Price Filtering
+  const catRes = await request('GET', '/menu/categories?activeOnly=true');
+  assert.strictEqual(catRes.status, 200);
+  assert.ok(catRes.data.categories.length >= 14, `Expected >=14 categories, got ${catRes.data.categories.length}`);
+
+  const allMenuRes = await request('GET', '/menu/items');
+  assert.strictEqual(allMenuRes.status, 200);
+  assert.ok(allMenuRes.data.items.length >= 120, `Expected >=120 dishes, got ${allMenuRes.data.items.length}`);
+
   const menuRes = await request('GET', '/menu/items?search=Butter');
   assert.strictEqual(menuRes.status, 200);
   assert.ok(menuRes.data.items.length >= 1);
@@ -77,11 +90,11 @@ async function runTests() {
 
   const cuisineRes = await request('GET', '/menu/items?cuisine=Korean');
   assert.strictEqual(cuisineRes.status, 200);
-  assert.ok(cuisineRes.data.items.length >= 3);
-  const priceFilterRes = await request('GET', '/menu/items?minPrice=100&maxPrice=200&isVeg=true');
+  assert.ok(cuisineRes.data.items.length >= 15);
+  const priceFilterRes = await request('GET', '/menu/items?minPrice=50&maxPrice=150&isVeg=true');
   assert.strictEqual(priceFilterRes.status, 200);
-  assert.ok(priceFilterRes.data.items.every((i) => i.price >= 100 && i.price <= 200 && i.isVeg));
-  console.log('[PASS] 5. Menu search, cuisine, veg & price filtering works');
+  assert.ok(priceFilterRes.data.items.every((i) => i.price >= 50 && i.price <= 150 && i.isVeg));
+  console.log('[PASS] 5. Menu search, 14 categories, 8 cuisines, veg & price filtering works');
 
   // 6. Reservation Capacity & Overlap Validation
   const overCapRes = await request('POST', '/reservations', {
@@ -115,6 +128,13 @@ async function runTests() {
     timeSlot: '18:30',
   });
   assert.strictEqual(overlapRes.status, 409);
+
+  // Check slot availability API flags testTable as reserved for 18:00
+  const availRes = await request('GET', '/reservations/availability?date=2026-12-20&timeSlot=18:00&partySize=2');
+  assert.strictEqual(availRes.status, 200);
+  const testSlotEntry = availRes.data.tables.find((t) => t._id === testTable._id);
+  assert.strictEqual(testSlotEntry.isReservedForSlot, true);
+  assert.strictEqual(testSlotEntry.isAvailableForSlot, false);
 
   // Lookup & cancel test reservation
   const lookupRes = await request('GET', `/reservations/lookup/${resCode}`);

@@ -159,6 +159,7 @@ const createMenuItem = async (req, res, next) => {
       isVeg,
       isPopular,
       spiceLevel = 'Medium',
+      ingredientsText = '',
       preparationTime,
       tags,
       image,
@@ -188,6 +189,7 @@ const createMenuItem = async (req, res, next) => {
       isVeg: isVeg === undefined ? true : isVeg === 'true' || isVeg === true,
       isPopular: isPopular === 'true' || isPopular === true,
       spiceLevel,
+      ingredientsText,
       preparationTime: preparationTime ? Number(preparationTime) : 15,
       tags: parsedTags,
     });

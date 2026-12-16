@@ -61,6 +61,9 @@ export default function PublicLayout() {
           <nav className="nav-links desktop-nav">
             <NavLink to="/" end className="nav-link">Home</NavLink>
             <NavLink to="/menu" className="nav-link">Menu</NavLink>
+            <NavLink to="/scan" className="nav-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <QrCode size={15} /> Scan QR
+            </NavLink>
             <NavLink to="/reserve" className="nav-link">Reserve Table</NavLink>
             <NavLink to="/reservation-lookup" className="nav-link">Find Reservation</NavLink>
             <NavLink to="/track-order" className="nav-link">Track Order</NavLink>
@@ -144,6 +147,7 @@ export default function PublicLayout() {
           >
             <NavLink to="/" end className="nav-link" onClick={() => setMobileMenuOpen(false)}>Home</NavLink>
             <NavLink to="/menu" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Digital Menu</NavLink>
+            <NavLink to="/scan" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Scan Table QR</NavLink>
             <NavLink to="/reserve" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Reserve Table</NavLink>
             <NavLink to="/reservation-lookup" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Find Reservation</NavLink>
             <NavLink to="/track-order" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Track Order</NavLink>

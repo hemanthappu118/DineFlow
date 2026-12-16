@@ -18,6 +18,28 @@ const generateTableQrDataUrl = async (qrIdentifier) => {
   return { menuUrl, qrCodeDataUrl };
 };
 
+/**
+ * Generates a dedicated Reservation QR code linking guests directly to the
+ * restaurant table reservation workflow.
+ */
+const generateReservationQrDataUrl = async () => {
+  const reservationUrl = `${config.clientUrl.replace(/\/$/, '')}/reserve?source=qr`;
+  const qrCodeDataUrl = await QRCode.toDataURL(reservationUrl, {
+    width: 320,
+    margin: 2,
+    color: {
+      dark: '#0B1120',
+      light: '#FFFFFF',
+    },
+  });
+  return {
+    qrIdentifier: 'DINEFLOW-RESERVE',
+    reservationUrl,
+    qrCodeDataUrl,
+  };
+};
+
 module.exports = {
   generateTableQrDataUrl,
+  generateReservationQrDataUrl,
 };

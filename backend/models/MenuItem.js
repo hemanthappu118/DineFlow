@@ -66,6 +66,11 @@ const menuItemSchema = new mongoose.Schema(
       enum: ['None', 'Mild', 'Medium', 'Spicy'],
       default: 'Medium',
     },
+    ingredientsText: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     preparationTime: {
       type: Number,
       default: 15,

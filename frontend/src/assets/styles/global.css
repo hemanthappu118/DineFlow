@@ -563,13 +563,62 @@ img {
 .toast-warning { border-left: 4px solid var(--status-warning); }
 .toast-info { border-left: 4px solid var(--status-info); }
 
-/* ==================== SPIN ANIMATION ==================== */
+/* ==================== SPIN & QR SCAN ANIMATIONS ==================== */
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
 .spin {
   animation: spin 1s linear infinite;
+}
+
+@keyframes qrScanLine {
+  0% { top: 10%; opacity: 0.4; }
+  50% { top: 86%; opacity: 1; }
+  100% { top: 10%; opacity: 0.4; }
+}
+
+.qr-viewport-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  min-height: 290px;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #020617;
+  border: 1px solid var(--border-subtle);
+}
+
+.qr-frame-overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 14%;
+  border-radius: 12px;
+}
+
+.qr-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-color: var(--accent-gold);
+  border-style: solid;
+}
+
+.qr-corner-tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 8px; }
+.qr-corner-tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 8px; }
+.qr-corner-bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 8px; }
+.qr-corner-br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 8px; }
+
+.qr-scan-line {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #f59e0b, #fbbf24, transparent);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.9);
+  animation: qrScanLine 2.2s ease-in-out infinite;
 }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */

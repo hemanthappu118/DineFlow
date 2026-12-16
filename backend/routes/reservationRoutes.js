@@ -1,6 +1,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const {
+  getAvailability,
   createReservation,
   lookupReservation,
   getMyReservations,
@@ -12,6 +13,9 @@ const { protect, optionalAuth, authorize } = require('../middleware/auth');
 const { handleValidationErrors } = require('../middleware/validate');
 
 const router = express.Router();
+
+// Public slot availability & reservation lookup
+router.get('/availability', getAvailability);
 
 // Guest or logged-in customer reservation creation & lookup
 router.post(

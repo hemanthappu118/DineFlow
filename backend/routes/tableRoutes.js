@@ -3,6 +3,7 @@ const { body } = require('express-validator');
 const {
   getTables,
   getTableByQr,
+  getReservationQr,
   createTable,
   updateTable,
   updateTableStatus,
@@ -15,6 +16,7 @@ const { handleValidationErrors } = require('../middleware/validate');
 const router = express.Router();
 
 // Public table & QR endpoints (needed for reservation selection and QR scan menu)
+router.get('/qr-reservation', getReservationQr);
 router.get('/qr/:qrIdentifier', getTableByQr);
 router.get('/', getTables);
 

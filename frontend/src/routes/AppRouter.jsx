@@ -26,6 +26,7 @@ import StaffDashboardLayout from '../layouts/StaffDashboardLayout';
 // Public Pages
 import HomePage from '../pages/public/HomePage';
 import MenuPage from '../pages/public/MenuPage';
+import QrScannerPage from '../pages/public/QrScannerPage';
 import ScanQrPage from '../pages/public/ScanQrPage';
 import FoodDetailsPage from '../pages/public/FoodDetailsPage';
 import LoginPage from '../pages/public/LoginPage';
@@ -110,6 +111,7 @@ export default function AppRouter() {
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/menu/:id" element={<FoodDetailsPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />
+        <Route path="/scan" element={<QrScannerPage />} />
         <Route path="/scan/:qrIdentifier" element={<ScanQrPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

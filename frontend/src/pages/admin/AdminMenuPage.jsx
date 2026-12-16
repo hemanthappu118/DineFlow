@@ -12,6 +12,7 @@ const SPICE_LEVELS = ['None', 'Mild', 'Medium', 'Spicy'];
 const INITIAL_FORM = {
   name: '',
   description: '',
+  ingredientsText: '',
   price: '',
   cuisine: 'Indian',
   category: '',
@@ -28,6 +29,8 @@ export default function AdminMenuPage() {
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
+  const [cuisineFilter, setCuisineFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -63,6 +66,7 @@ export default function AdminMenuPage() {
     setForm({
       name: item.name,
       description: item.description || '',
+      ingredientsText: item.ingredientsText || '',
       price: item.price,
       cuisine: item.cuisine || 'Indian',
       category: item.category?._id || categories[0]?._id || '',
@@ -123,6 +127,8 @@ export default function AdminMenuPage() {
   if (loading) return <Loader text="Loading menu catalog..." />;
 
   const filteredItems = items.filter((item) => {
+    if (cuisineFilter !== 'all' && item.cuisine !== cuisineFilter) return false;
+    if (categoryFilter !== 'all' && item.category?._id !== categoryFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -136,21 +142,29 @@ export default function AdminMenuPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Menu Management ({items.length})</h1>
+          <h1 className="page-title">Menu Management ({filteredItems.length} / {items.length})</h1>
           <p className="page-subtitle">Manage cuisines, categories, pricing, popular picks, and food photos</p>
         </div>
-        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ position: 'relative' }}>
             <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
               type="text"
               className="form-control"
-              style={{ paddingLeft: '2.2rem', width: '220px' }}
+              style={{ paddingLeft: '2.2rem', width: '190px' }}
               placeholder="Search menu..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          <select className="form-control" style={{ width: 'auto' }} value={cuisineFilter} onChange={(e) => setCuisineFilter(e.target.value)}>
+            <option value="all">All Cuisines</option>
+            {CUISINES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select className="form-control" style={{ width: 'auto' }} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="all">All Categories</option>
+            {categories.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+          </select>
           <button className="btn btn-primary" onClick={openCreate}>
             <Plus size={16} /> Add Menu Item
           </button>
@@ -301,6 +315,17 @@ export default function AdminMenuPage() {
                 className="form-control"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Key Ingredients</label>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="e.g. Paneer, tomato puree, butter, cashew cream"
+                value={form.ingredientsText}
+                onChange={(e) => setForm({ ...form, ingredientsText: e.target.value })}
               />
             </div>
 

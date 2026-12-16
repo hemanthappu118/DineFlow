@@ -1,7 +1,23 @@
 const Table = require('../models/Table');
 const { generateQrIdentifier } = require('../utils/codeGenerator');
-const { generateTableQrDataUrl } = require('../utils/qrHelper');
+const {
+  generateTableQrDataUrl,
+  generateReservationQrDataUrl,
+} = require('../utils/qrHelper');
 const { emitSocketEvent } = require('../sockets');
+
+/**
+ * GET /api/tables/qr-reservation
+ * Generates/returns the restaurant's dedicated Table Reservation QR code.
+ */
+const getReservationQr = async (req, res, next) => {
+  try {
+    const qrData = await generateReservationQrDataUrl();
+    res.json({ success: true, ...qrData });
+  } catch (error) {
+    next(error);
+  }
+};
 
 /**
  * GET /api/tables
@@ -202,6 +218,7 @@ const deleteTable = async (req, res, next) => {
 module.exports = {
   getTables,
   getTableByQr,
+  getReservationQr,
   createTable,
   updateTable,
   updateTableStatus,
