@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, Clock, ShoppingCart, Heart, Flame } from 'lucide-react';
 import { menuService } from '../../services/menuService';
 import { useCart } from '../../hooks/useCart';
+import { useWishlist } from '../../hooks/useWishlist';
 import { useToast } from '../../hooks/useToast';
 import Loader from '../../components/Loader';
 
@@ -11,6 +12,7 @@ const FALLBACK_IMAGE = '/uploads/seed/fallback.svg';
 export default function FoodDetailsPage() {
   const { id } = useParams();
   const { addToCart } = useCart();
+  const { isInWishlist, toggleWishlist } = useWishlist();
   const { showToast } = useToast();
 
   const [item, setItem] = useState(null);
@@ -41,13 +43,23 @@ export default function FoodDetailsPage() {
     );
   }
 
+  const wishlisted = isInWishlist(item._id);
+
   const handleAdd = () => {
     addToCart(item, quantity, specialInstructions);
     showToast(`Added ${quantity} × ${item.name} to cart`, 'success');
   };
 
+  const handleWishlist = () => {
+    const added = toggleWishlist(item);
+    showToast(
+      added ? `Saved ${item.name} to wishlist` : `Removed ${item.name} from wishlist`,
+      'info'
+    );
+  };
+
   return (
-    <div className="container page-section" style={{ maxWidth: '960px' }}>
+    <div className="container page-section" style={{ maxWidth: '980px' }}>
       <Link to="/menu" className="btn btn-outline btn-sm" style={{ marginBottom: '1.25rem' }}>
         <ArrowLeft size={15} /> Back to Menu
       </Link>
@@ -57,26 +69,46 @@ export default function FoodDetailsPage() {
           <img
             src={item.image || FALLBACK_IMAGE}
             alt={item.name}
+            referrerPolicy="no-referrer"
             onError={(e) => {
-              e.currentTarget.src = FALLBACK_IMAGE;
+              if (!e.currentTarget.src.endsWith(FALLBACK_IMAGE)) {
+                e.currentTarget.src = FALLBACK_IMAGE;
+              }
             }}
-            style={{ width: '100%', height: '320px', objectFit: 'cover' }}
+            style={{ width: '100%', height: '340px', objectFit: 'cover' }}
           />
         </div>
 
         <div>
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.65rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.45rem', marginBottom: '0.65rem', flexWrap: 'wrap' }}>
             <span className={`badge ${item.isVeg ? 'badge-success' : 'badge-danger'}`}>
               {item.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
             </span>
+            <span className="badge badge-warning">{item.cuisine || 'Indian'}</span>
             <span className="badge badge-info">{item.category?.name}</span>
             <span className="badge badge-muted">
               <Clock size={12} /> {item.preparationTime} mins
             </span>
+            {item.spiceLevel && item.spiceLevel !== 'None' && (
+              <span className="badge badge-purple">
+                <Flame size={12} /> {item.spiceLevel}
+              </span>
+            )}
           </div>
 
-          <h1 style={{ fontSize: '1.85rem', marginBottom: '0.5rem' }}>{item.name}</h1>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+            <h1 style={{ fontSize: '1.85rem', marginBottom: '0.5rem' }}>{item.name}</h1>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={handleWishlist}
+              style={{ color: wishlisted ? '#ef4444' : undefined }}
+            >
+              <Heart size={16} fill={wishlisted ? '#ef4444' : 'none'} />
+            </button>
+          </div>
+
+          <div style={{ fontSize: '1.55rem', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: '0.85rem' }}>
             ₹{Number(item.price).toFixed(2)}
           </div>
           <p style={{ color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>

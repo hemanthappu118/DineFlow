@@ -9,7 +9,7 @@ export default function RegisterPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', password: '' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -87,6 +87,17 @@ export default function RegisterPage() {
               placeholder="10-digit mobile number"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Delivery Address (optional)</label>
+            <input
+              type="text"
+              className="form-control"
+              placeholder="House/Flat, Street, City"
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
             />
           </div>
 

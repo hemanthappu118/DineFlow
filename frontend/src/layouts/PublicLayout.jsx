@@ -8,13 +8,16 @@ import {
   QrCode,
   LogOut,
   LayoutDashboard,
+  Heart,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useCart } from '../hooks/useCart';
+import { useWishlist } from '../hooks/useWishlist';
 
 export default function PublicLayout() {
   const { user, isAuthenticated, logout } = useAuth();
   const { cartCount, tableContext, setTableContext } = useCart();
+  const { wishlistCount } = useWishlist();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -76,6 +79,11 @@ export default function PublicLayout() {
                 </button>
               </span>
             )}
+
+            <Link to="/wishlist" className="btn btn-outline btn-sm" title="Saved Wishlist">
+              <Heart size={16} color={wishlistCount > 0 ? '#ef4444' : 'currentColor'} fill={wishlistCount > 0 ? '#ef4444' : 'none'} />
+              {wishlistCount > 0 && <span>{wishlistCount}</span>}
+            </Link>
 
             <Link to="/cart" className="btn btn-outline btn-sm" style={{ position: 'relative' }}>
               <ShoppingCart size={16} />

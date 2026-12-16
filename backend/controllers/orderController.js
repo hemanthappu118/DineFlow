@@ -19,6 +19,8 @@ const createOrder = async (req, res, next) => {
         : `Order ${result.order.orderNumber} placed and sent to kitchen!`,
       order: result.order,
       kot: result.kot,
+      bill: result.bill,
+      payment: result.payment,
     });
   } catch (error) {
     next(error);

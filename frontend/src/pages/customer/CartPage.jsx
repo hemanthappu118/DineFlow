@@ -60,8 +60,11 @@ export default function CartPage() {
                 <img
                   src={item.image || FALLBACK_IMAGE}
                   alt={item.name}
+                  referrerPolicy="no-referrer"
                   onError={(e) => {
-                    e.currentTarget.src = FALLBACK_IMAGE;
+                    if (!e.currentTarget.src.endsWith(FALLBACK_IMAGE)) {
+                      e.currentTarget.src = FALLBACK_IMAGE;
+                    }
                   }}
                   style={{ width: '76px', height: '76px', borderRadius: '10px', objectFit: 'cover' }}
                 />

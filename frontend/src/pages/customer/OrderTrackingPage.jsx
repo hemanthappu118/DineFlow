@@ -64,16 +64,25 @@ export default function OrderTrackingPage() {
           <div>
             <h1 style={{ fontSize: '1.45rem', color: 'var(--accent-gold)' }}>{order.orderNumber}</h1>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-              Table: <strong>{order.tableNumber}</strong> · KOT: <strong>{kot?.kotNumber || 'N/A'}</strong>
+              Service: <strong style={{ textTransform: 'capitalize' }}>{order.orderType}</strong> ({order.tableNumber}) · KOT: <strong>{kot?.kotNumber || 'N/A'}</strong>
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <StatusBadge status={order.status} />
+            <StatusBadge status={order.paymentStatus} />
             <button className="btn btn-outline btn-sm" onClick={fetchOrder}>
               <RefreshCw size={14} /> Refresh
             </button>
           </div>
         </div>
+
+        {order.orderType === 'delivery' && order.deliveryAddress?.fullAddress && (
+          <div style={{ marginTop: '0.85rem', padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)', fontSize: '0.85rem' }}>
+            <strong>Delivery To ({order.guestName} · {order.guestPhone}):</strong>{' '}
+            {order.deliveryAddress.fullAddress}, {order.deliveryAddress.city} - {order.deliveryAddress.pincode}
+            {order.deliveryAddress.landmark ? ` (Near ${order.deliveryAddress.landmark})` : ''}
+          </div>
+        )}
 
         <OrderStatusStepper status={order.status} />
 

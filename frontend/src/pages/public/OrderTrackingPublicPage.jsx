@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Search, RefreshCw, Receipt } from 'lucide-react';
+import { Search, RefreshCw, Receipt, MapPin } from 'lucide-react';
 import { orderService } from '../../services/orderService';
 import { useSocket } from '../../hooks/useSocket';
 import OrderStatusStepper from '../../components/OrderStatusStepper';
@@ -63,12 +63,14 @@ export default function OrderTrackingPublicPage() {
     };
   }, [socket, orderData?.order?._id, orderData?.order?.orderNumber, joinOrderRoom, fetchOrder]);
 
+  const order = orderData?.order;
+
   return (
-    <div className="container page-section" style={{ maxWidth: '760px' }}>
+    <div className="container page-section" style={{ maxWidth: '780px' }}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Live Order Tracking</h1>
-          <p className="page-subtitle">Real-time kitchen &amp; service progress synced via Socket.IO</p>
+          <p className="page-subtitle">Real-time kitchen &amp; delivery progress synced via Socket.IO</p>
         </div>
       </div>
 
@@ -100,21 +102,22 @@ export default function OrderTrackingPublicPage() {
         </div>
       )}
 
-      {orderData?.order && (
+      {order && (
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ORDER NUMBER</div>
-              <h2 style={{ color: 'var(--accent-gold)' }}>{orderData.order.orderNumber}</h2>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ORDER CONFIRMATION</div>
+              <h2 style={{ color: 'var(--accent-gold)' }}>{order.orderNumber}</h2>
               <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                Table: <strong>{orderData.order.tableNumber}</strong> · KOT: <strong>{orderData.kot?.kotNumber || 'Generated'}</strong>
+                Service: <strong style={{ textTransform: 'capitalize' }}>{order.orderType}</strong> ({order.tableNumber}) · KOT: <strong>{orderData.kot?.kotNumber || 'Generated'}</strong>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <StatusBadge status={orderData.order.status} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <StatusBadge status={order.status} />
+              <StatusBadge status={order.paymentStatus} />
               <button
                 className="btn btn-outline btn-sm"
-                onClick={() => fetchOrder(orderData.order.orderNumber)}
+                onClick={() => fetchOrder(order.orderNumber)}
                 title="Refresh Status"
               >
                 <RefreshCw size={14} />
@@ -122,7 +125,18 @@ export default function OrderTrackingPublicPage() {
             </div>
           </div>
 
-          <OrderStatusStepper status={orderData.order.status} />
+          {order.orderType === 'delivery' && order.deliveryAddress?.fullAddress && (
+            <div style={{ marginTop: '0.9rem', padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)', fontSize: '0.86rem', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
+              <MapPin size={16} color="#f59e0b" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong>Delivery Address ({order.guestName} · {order.guestPhone}):</strong>{' '}
+                {order.deliveryAddress.fullAddress}, {order.deliveryAddress.city} - {order.deliveryAddress.pincode}
+                {order.deliveryAddress.landmark ? ` (Near ${order.deliveryAddress.landmark})` : ''}
+              </div>
+            </div>
+          )}
+
+          <OrderStatusStepper status={order.status} />
 
           <h3 style={{ fontSize: '1rem', marginTop: '1rem', marginBottom: '0.65rem' }}>Ordered Items</h3>
           <div className="table-wrap">
@@ -136,7 +150,7 @@ export default function OrderTrackingPublicPage() {
                 </tr>
               </thead>
               <tbody>
-                {orderData.order.items.map((item, idx) => (
+                {order.items.map((item, idx) => (
                   <tr key={idx}>
                     <td>
                       <div>{item.name}</div>
@@ -154,12 +168,17 @@ export default function OrderTrackingPublicPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-              Order Subtotal: <span style={{ color: 'var(--accent-gold)' }}>₹{Number(orderData.order.totalAmount).toFixed(2)}</span>
+            <div>
+              <div style={{ fontSize: '1.08rem', fontWeight: 700 }}>
+                Total Payable: <span style={{ color: 'var(--accent-gold)' }}>₹{Number(order.totalAmount).toFixed(2)}</span>
+              </div>
+              <small style={{ color: 'var(--text-muted)' }}>
+                Payment Method: {order.paymentMethod?.toUpperCase()} ({order.paymentStatus})
+              </small>
             </div>
             {orderData.bill && (
               <button className="btn btn-primary btn-sm" onClick={() => setShowBill(true)}>
-                <Receipt size={15} /> View Bill ({orderData.bill.paymentStatus})
+                <Receipt size={15} /> View / Print Bill
               </button>
             )}
           </div>

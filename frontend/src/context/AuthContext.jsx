@@ -3,11 +3,18 @@ import { authService } from '../services/authService';
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
+const readStoredUser = () => {
+  try {
     const cached = localStorage.getItem('dineflow_user');
     return cached ? JSON.parse(cached) : null;
-  });
+  } catch {
+    localStorage.removeItem('dineflow_user');
+    return null;
+  }
+};
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(readStoredUser);
   const [token, setToken] = useState(() => localStorage.getItem('dineflow_token'));
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('dineflow_token')));
 

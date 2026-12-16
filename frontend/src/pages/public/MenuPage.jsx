@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, QrCode, ShoppingBag } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search, QrCode, ShoppingBag, Star } from 'lucide-react';
 import { menuService } from '../../services/menuService';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useCart } from '../../hooks/useCart';
@@ -8,18 +8,30 @@ import FoodCard from '../../components/FoodCard';
 import Loader from '../../components/Loader';
 import EmptyState from '../../components/EmptyState';
 
+const CUISINES = ['all', 'Indian', 'Italian', 'Chinese', 'Mexican', 'Japanese', 'Thai', 'American', 'Korean'];
+
 export default function MenuPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
+  const [selectedCuisine, setSelectedCuisine] = useState(searchParams.get('cuisine') || 'all');
   const [search, setSearch] = useState('');
-  const [vegOnly, setVegOnly] = useState(false);
-  const [sort, setSort] = useState('featured');
+  const [dietFilter, setDietFilter] = useState('all'); // 'all' | 'veg' | 'nonveg'
+  const [priceRange, setPriceRange] = useState('all'); // 'all' | '0-150' | '150-250' | '250-9999'
+  const [popularOnly, setPopularOnly] = useState(false);
+  const [sort, setSort] = useState('popular');
 
   const debouncedSearch = useDebounce(search, 250);
   const { tableContext, cartCount, cartSubtotal } = useCart();
+
+  useEffect(() => {
+    const paramCuisine = searchParams.get('cuisine');
+    if (paramCuisine) setSelectedCuisine(paramCuisine);
+  }, [searchParams]);
 
   useEffect(() => {
     menuService.getCategories({ activeOnly: 'true' }).then((res) => {
@@ -29,16 +41,39 @@ export default function MenuPage() {
 
   useEffect(() => {
     setLoading(true);
+    let minPrice;
+    let maxPrice;
+    if (priceRange !== 'all') {
+      const [min, max] = priceRange.split('-');
+      minPrice = min;
+      maxPrice = max;
+    }
+
     menuService
       .getItems({
         category: selectedCategory,
+        cuisine: selectedCuisine,
         search: debouncedSearch,
-        isVeg: vegOnly ? 'true' : undefined,
-        sort: sort === 'featured' ? undefined : sort,
+        isVeg: dietFilter === 'veg' ? 'true' : dietFilter === 'nonveg' ? 'false' : undefined,
+        isPopular: popularOnly ? 'true' : undefined,
+        minPrice,
+        maxPrice,
+        sort,
       })
       .then((res) => setItems(res.items || []))
       .finally(() => setLoading(false));
-  }, [selectedCategory, debouncedSearch, vegOnly, sort]);
+  }, [selectedCategory, selectedCuisine, debouncedSearch, dietFilter, priceRange, popularOnly, sort]);
+
+  const resetFilters = () => {
+    setSearch('');
+    setSelectedCategory('all');
+    setSelectedCuisine('all');
+    setDietFilter('all');
+    setPriceRange('all');
+    setPopularOnly(false);
+    setSort('popular');
+    setSearchParams({});
+  };
 
   return (
     <div className="container page-section">
@@ -75,49 +110,103 @@ export default function MenuPage() {
 
       <div className="page-header">
         <div>
-          <h1 className="page-title">Digital Restaurant Menu</h1>
-          <p className="page-subtitle">Browse fresh dishes, customize instructions, and order seamlessly</p>
+          <h1 className="page-title">International Digital Menu</h1>
+          <p className="page-subtitle">
+            {items.length} dish{items.length === 1 ? '' : 'es'} available across 8 global cuisines
+          </p>
         </div>
       </div>
 
       {/* Filters Toolbar */}
-      <div className="card" style={{ marginBottom: '1.5rem', padding: '1rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem', alignItems: 'center' }}>
+      <div className="card" style={{ marginBottom: '1.5rem', padding: '1.1rem' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: '0.75rem',
+            alignItems: 'center',
+          }}
+        >
           <div style={{ position: 'relative' }}>
             <Search
               size={16}
-              style={{ position: 'absolute', left: '0.8rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+              style={{
+                position: 'absolute',
+                left: '0.8rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-muted)',
+              }}
             />
             <input
               type="text"
               className="form-control"
-              placeholder="Search dishes, ingredients..."
+              placeholder="Search dishes, cuisines..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ paddingLeft: '2.35rem' }}
             />
           </div>
 
-          <select className="form-control" value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="featured">Sort: Featured</option>
+          <select
+            className="form-control"
+            value={selectedCuisine}
+            onChange={(e) => setSelectedCuisine(e.target.value)}
+            aria-label="Filter by Cuisine"
+          >
+            {CUISINES.map((c) => (
+              <option key={c} value={c}>
+                {c === 'all' ? 'All Cuisines (8)' : `${c} Cuisine`}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="form-control"
+            value={dietFilter}
+            onChange={(e) => setDietFilter(e.target.value)}
+            aria-label="Filter by Diet"
+          >
+            <option value="all">Veg &amp; Non-Veg</option>
+            <option value="veg">Vegetarian Only</option>
+            <option value="nonveg">Non-Vegetarian Only</option>
+          </select>
+
+          <select
+            className="form-control"
+            value={priceRange}
+            onChange={(e) => setPriceRange(e.target.value)}
+            aria-label="Filter by Price"
+          >
+            <option value="all">All Prices</option>
+            <option value="0-150">Under ₹150</option>
+            <option value="150-250">₹150 – ₹250</option>
+            <option value="250-9999">₹250+</option>
+          </select>
+
+          <select
+            className="form-control"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort Menu"
+          >
+            <option value="popular">Sort: Popular First</option>
+            <option value="featured">Sort: Latest</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
             <option value="name_asc">Name: A to Z</option>
           </select>
-
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.9rem' }}>
-            <input
-              type="checkbox"
-              checked={vegOnly}
-              onChange={(e) => setVegOnly(e.target.checked)}
-              style={{ width: '17px', height: '17px', accentColor: '#10b981' }}
-            />
-            <span>Vegetarian Only</span>
-          </label>
         </div>
 
-        {/* Category Pills */}
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+        {/* Popular Toggle + Category Pills */}
+        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '1rem', alignItems: 'center' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${popularOnly ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setPopularOnly((prev) => !prev)}
+          >
+            <Star size={13} fill={popularOnly ? '#0b1120' : 'none'} /> Popular Picks
+          </button>
           <button
             className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-primary' : 'btn-outline'}`}
             onClick={() => setSelectedCategory('all')}
@@ -137,21 +226,14 @@ export default function MenuPage() {
       </div>
 
       {loading ? (
-        <Loader text="Loading menu items..." />
+        <Loader text="Loading international menu..." />
       ) : items.length === 0 ? (
         <EmptyState
           title="No dishes match your filters"
-          description="Try clearing your search or choosing another category."
+          description="Try clearing your search, price range, or cuisine filter."
           action={
-            <button
-              className="btn btn-outline"
-              onClick={() => {
-                setSearch('');
-                setSelectedCategory('all');
-                setVegOnly(false);
-              }}
-            >
-              Reset Filters
+            <button className="btn btn-outline" onClick={resetFilters}>
+              Reset All Filters
             </button>
           }
         />

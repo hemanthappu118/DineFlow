@@ -58,6 +58,9 @@ app.get('/api/health', (req, res) => {
       status: readyStates[dbStateCode] || 'unknown',
       name: mongoose.connection.name || null,
       host: mongoose.connection.host || null,
+      ...(dbStateCode !== 1 && {
+        hint: 'MongoDB is disconnected. Start local mongod on port 27017 or configure MONGODB_URI in backend/.env.',
+      }),
     },
     timestamp: new Date().toISOString(),
   });
@@ -76,9 +79,9 @@ app.use('/api/admin', require('./routes/adminRoutes'));
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-// Connect to MongoDB and start listening
+// Connect to MongoDB and start listening (auto-retries if MongoDB is temporarily offline)
 const startServer = async () => {
-  await connectDB();
+  await connectDB({ exitOnFail: false });
   server.listen(config.port, () => {
     console.log(
       `[DineFlow Server] Running in ${config.nodeEnv} mode on http://localhost:${config.port}`

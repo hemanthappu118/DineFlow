@@ -1,5 +1,16 @@
 const mongoose = require('mongoose');
 
+const CUISINES = [
+  'Indian',
+  'Italian',
+  'Chinese',
+  'Mexican',
+  'Japanese',
+  'Thai',
+  'American',
+  'Korean',
+];
+
 const menuItemSchema = new mongoose.Schema(
   {
     name: {
@@ -19,6 +30,12 @@ const menuItemSchema = new mongoose.Schema(
       required: [true, 'Price is required'],
       min: [0, 'Price cannot be negative'],
     },
+    cuisine: {
+      type: String,
+      enum: CUISINES,
+      default: 'Indian',
+      index: true,
+    },
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Category',
@@ -37,6 +54,17 @@ const menuItemSchema = new mongoose.Schema(
     isVeg: {
       type: Boolean,
       default: true,
+      index: true,
+    },
+    isPopular: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    spiceLevel: {
+      type: String,
+      enum: ['None', 'Mild', 'Medium', 'Spicy'],
+      default: 'Medium',
     },
     preparationTime: {
       type: Number,
@@ -65,6 +93,6 @@ const menuItemSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-menuItemSchema.index({ name: 'text', description: 'text', tags: 'text' });
+menuItemSchema.index({ name: 'text', description: 'text', tags: 'text', cuisine: 'text' });
 
 module.exports = mongoose.model('MenuItem', menuItemSchema);

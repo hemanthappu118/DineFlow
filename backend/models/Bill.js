@@ -68,6 +68,11 @@ const billSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    deliveryFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     discountType: {
       type: String,
       enum: ['none', 'percentage', 'fixed'],

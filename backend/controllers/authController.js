@@ -13,6 +13,7 @@ const sanitizeUser = (user) => ({
   email: user.email,
   role: user.role,
   phone: user.phone,
+  address: user.address || '',
   isActive: user.isActive,
   createdAt: user.createdAt,
 });
@@ -23,7 +24,7 @@ const sanitizeUser = (user) => ({
  */
 const register = async (req, res, next) => {
   try {
-    const { name, email, password, phone = '' } = req.body;
+    const { name, email, password, phone = '', address = '' } = req.body;
 
     const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) {
@@ -38,6 +39,7 @@ const register = async (req, res, next) => {
       email,
       password,
       phone,
+      address,
       role: 'customer',
     });
 
@@ -109,8 +111,35 @@ const getMe = async (req, res) => {
   });
 };
 
+/**
+ * PUT /api/auth/profile
+ * Updates name, phone, or delivery address for the authenticated user.
+ */
+const updateProfile = async (req, res, next) => {
+  try {
+    const updates = {};
+    if (req.body.name !== undefined) updates.name = req.body.name.trim();
+    if (req.body.phone !== undefined) updates.phone = req.body.phone.trim();
+    if (req.body.address !== undefined) updates.address = req.body.address.trim();
+
+    const user = await User.findByIdAndUpdate(req.user._id, updates, {
+      new: true,
+      runValidators: true,
+    });
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully.',
+      user: sanitizeUser(user),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
   getMe,
+  updateProfile,
 };

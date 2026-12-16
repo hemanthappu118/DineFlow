@@ -88,15 +88,33 @@ export default function WaiterOrdersPage() {
           <tbody>
             {visibleOrders.map((order) => (
               <tr key={order._id}>
-                <td><strong>{order.orderNumber}</strong></td>
-                <td>{order.tableNumber}</td>
-                <td>{order.guestName}</td>
+                <td>
+                  <strong>{order.orderNumber}</strong>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                    {order.orderType}
+                  </div>
+                </td>
+                <td>
+                  <div>{order.tableNumber}</div>
+                  {order.orderType === 'delivery' && order.deliveryAddress?.fullAddress && (
+                    <small style={{ color: 'var(--text-muted)' }}>
+                      {order.deliveryAddress.fullAddress}, {order.deliveryAddress.city}
+                    </small>
+                  )}
+                </td>
+                <td>
+                  <div>{order.guestName}</div>
+                  {order.guestPhone && <small style={{ color: 'var(--text-muted)' }}>{order.guestPhone}</small>}
+                </td>
                 <td style={{ fontSize: '0.82rem' }}>
                   {order.items.map((i, idx) => (
                     <div key={idx}>{i.quantity} × {i.name}</div>
                   ))}
                 </td>
-                <td>₹{Number(order.totalAmount).toFixed(2)}</td>
+                <td>
+                  <div>₹{Number(order.totalAmount).toFixed(2)}</div>
+                  <StatusBadge status={order.paymentStatus || 'unpaid'} />
+                </td>
                 <td><StatusBadge status={order.status} /></td>
                 <td>
                   <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>

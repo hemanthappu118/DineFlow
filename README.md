@@ -1,6 +1,6 @@
 # DineFlow – Smart Restaurant Management System
 
-A complete, production-style MERN stack (**MongoDB, Express.js, React.js, Node.js**) + **Socket.IO** restaurant management platform featuring QR digital menus, guest & customer ordering, table reservations, real-time Kitchen Order Tickets (KOT), automated billing, and MongoDB aggregation analytics.
+A complete, production-style MERN stack (**MongoDB, Express.js, React.js, Node.js**) + **Socket.IO** restaurant management platform featuring an international 8-cuisine digital menu, QR table ordering, home delivery with address & payment verification, table reservations, real-time Kitchen Order Tickets (KOT), automated billing, and MongoDB aggregation analytics.
 
 ---
 
@@ -9,23 +9,23 @@ A complete, production-style MERN stack (**MongoDB, Express.js, React.js, Node.j
 ```text
 DineFlow/
 ├── backend/
-│   ├── config/        # env.js, db.js, upload.js (Multer image upload)
+│   ├── config/        # env.js, db.js (with ECONNREFUSED diagnostics & retry), upload.js
 │   ├── controllers/   # Auth, Menu, Table, Reservation, Order/KOT, Billing, Admin
 │   ├── middleware/    # JWT auth, RBAC authorize, express-validator, errorHandler
 │   ├── models/        # 10 Mongoose schemas
 │   ├── routes/        # Modular REST API routers
-│   ├── seed/          # Repeatable seed.js + SVG food asset generator
+│   ├── seed/          # Repeatable seed.js (38 international dishes, 11 categories, 8 tables)
 │   ├── services/      # Reservation overlap, Order/KOT, Billing math, Analytics aggregations
 │   ├── sockets/       # Authenticated Socket.IO rooms & real-time emitters
 │   ├── tests/         # Integration & Socket.IO E2E test scripts
-│   ├── uploads/       # Uploaded dish photos & seeded food graphics
+│   ├── uploads/       # Uploaded dish photos & fallback image
 │   └── server.js
 ├── frontend/
 │   └── src/
 │       ├── assets/    # Dark navy + warm orange/gold responsive CSS
-│       ├── components/# Reusable UI (FoodCard, PrintableBill, OrderStatusStepper, ConfirmDialog, etc.)
-│       ├── context/   # AuthContext, CartContext, SocketContext, ToastContext
-│       ├── hooks/     # useAuth, useCart, useSocket, useToast, useDebounce
+│       ├── components/# FoodCard, PrintableBill, OrderStatusStepper, ConfirmDialog, etc.
+│       ├── context/   # AuthContext, CartContext, WishlistContext, SocketContext, ToastContext
+│       ├── hooks/     # useAuth, useCart, useWishlist, useSocket, useToast, useDebounce
 │       ├── layouts/   # PublicLayout, StaffDashboardLayout
 │       ├── pages/     # Public, Customer, Waiter, Kitchen, Admin portals
 │       ├── routes/    # Role-protected AppRouter
@@ -42,17 +42,19 @@ DineFlow/
 ## Prerequisites & MongoDB Setup
 
 1. **Node.js** `v18+` (tested on `v26.14.0`)
-2. **MongoDB** running locally on `mongodb://127.0.0.1:27017`
-   - If MongoDB is not running as a Windows service, start it manually:
+2. **MongoDB** running locally on `mongodb://127.0.0.1:27017` (or MongoDB Atlas URI in `backend/.env`)
+   - If using local portable MongoDB on Windows (`ECONNREFUSED 127.0.0.1:27017` appears if `mongod` is stopped), start MongoDB first in its own terminal:
      ```powershell
+     New-Item -ItemType Directory -Force -Path C:\data\db | Out-Null
      mongod --dbpath C:\data\db --bind_ip 127.0.0.1 --port 27017
      ```
+   - *(Note: If `mongod` is not in your system PATH, run it using its full path, e.g. `C:\Users\heman\Downloads\mongodb-windows-x86_64-9.0.9\mongodb-win32-x86_64-windows-9.0.9\bin\mongod.exe --dbpath C:\data\db --bind_ip 127.0.0.1 --port 27017`.)*
 
 ---
 
 ## Environment Configuration
 
-Copy the example environment files before running (already created for local development):
+Copy the example environment files before running:
 
 - **Backend** (`DineFlow/backend/.env.example` → `backend/.env`):
   ```env
@@ -75,7 +77,7 @@ Copy the example environment files before running (already created for local dev
 
 ## Installation & Running Locally
 
-### 1. Install Dependencies & Seed Database
+### 1. Install Dependencies & Seed International Menu
 ```bash
 # Backend
 cd "h:\clg programs\java\DineFlow\backend"
@@ -116,24 +118,23 @@ Created safely by `npm run seed` (with bcrypt-hashed passwords; never used in pr
 | **Kitchen Staff** | `kitchen@dineflow.com` | `Demo@1234` | `/kitchen` |
 | **Customer** | `customer@dineflow.com` | `Demo@1234` | `/customer` |
 
-*(You can override the seeded password by setting `DEMO_PASSWORD` before running `npm run seed`.)*
+*(Override the seeded password by setting `DEMO_PASSWORD` before running `npm run seed`.)*
 
 ---
 
-## End-to-End Demonstration Workflow
+## International Menu Highlights
 
-1. **Admin (`/admin`)**: Log in as `admin@dineflow.com`, add menu items (with photo upload), manage tables, and view/download QR codes under **QR Codes**.
-2. **Guest QR Scan (`/scan/TBL-T01-QR`)**: Open any table's scan link (or click **Test Scan** in Admin QR Codes). The table is verified against MongoDB and linked to the guest cart without forcing registration.
-3. **Order & Auto-KOT (`/checkout`)**: Place a dine-in order. MongoDB saves the `Order` and automatically creates a `KOT`, marking the table `occupied`.
-4. **Kitchen Live Display (`/kitchen`)**: Logged in as `kitchen@dineflow.com`, the new KOT appears in real time via Socket.IO. Advance it: `Pending → Accepted → Preparing → Ready`.
-5. **Waiter Alert & Billing (`/waiter`)**: Logged in as `waiter@dineflow.com`, a real-time **Ready** notification appears. Mark the order `Served`, open **Billing & Pay**, configure tax/service/discount, record a simulated **Cash / Card / UPI** payment, print the receipt, and free the table.
-6. **Sales Reports (`/admin/reports`)**: View live MongoDB aggregation revenue totals, popular dishes, and payment breakdowns.
+- **8 Cuisines**: Indian, Italian, Chinese, Mexican, Japanese, Thai, American, Korean
+- **11 Categories**: Starters, Main Course, Biryani & Rice, Pizza, Pasta, Burgers & Sandwiches, Noodles, Soups, Salads, Desserts, Beverages
+- **Promo Codes for Checkout**:
+  - `DINE10` — 10% off on orders ≥ ₹499
+  - `WELCOME50` — ₹50 off on orders ≥ ₹299
 
 ---
 
 ## Running Automated Tests
 
-With MongoDB running and both servers up (or using the test runner):
+With MongoDB running and both servers up:
 ```bash
 cd "h:\clg programs\java\DineFlow\backend"
 node tests/integrationTest.js
@@ -142,10 +143,7 @@ node tests/e2eSocketTest.mjs
 
 ---
 
-## Known Limitations & Production Deployment Notes
+## Known Limitations & External Configuration Notes
 
-- **Simulated Payments**: Cash, Card, and UPI payments run in clearly labelled **Academic Test Mode** (`isSimulated: true`). To process real online payments in production, integrate a payment gateway SDK (e.g., Razorpay or Stripe) using merchant API keys stored in `.env`.
-- **Local File Storage**: Dish images are stored locally in `backend/uploads/`. For cloud deployments (Render/Railway/EC2), attach persistent volume storage or swap Multer storage to S3/Cloudinary.
-- **Production Build**:
-  - Set `NODE_ENV=production`, a strong `JWT_SECRET`, a managed MongoDB Atlas URI in `MONGODB_URI`, and the deployed frontend origin in `CLIENT_URL`.
-  - Build the frontend via `npm run build` in `frontend/` and serve `frontend/dist/` via CDN/Nginx or Express static hosting.
+- **Simulated Payments**: Online UPI/Card checkout and Waiter payment collection run in **Academic Test Mode** (`isSimulated: true`) with an explicit test verification modal. To accept real payments in production, integrate a payment gateway SDK (e.g., Razorpay or Stripe) and set `PAYMENT_GATEWAY_KEY` / webhook secret in `backend/.env`.
+- **External Image URLs & Local Fallback**: Seeded menu items link to verified dish photographs on Wikimedia Commons (`Special:FilePath`) with `onError` fallback to `/uploads/seed/fallback.svg`; admin-uploaded dish photos save to `backend/uploads/`.

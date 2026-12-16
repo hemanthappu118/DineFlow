@@ -15,12 +15,14 @@ const calculateBillAmounts = ({
   subtotal,
   taxRate = config.defaultTaxRate,
   serviceChargeRate = config.defaultServiceChargeRate,
+  deliveryFee = 0,
   discountType = 'none',
   discountValue = 0,
 }) => {
   const cleanSubtotal = round2(subtotal);
   const cleanTaxRate = Math.min(Math.max(Number(taxRate) || 0, 0), 50);
   const cleanServiceRate = Math.min(Math.max(Number(serviceChargeRate) || 0, 0), 50);
+  const cleanDeliveryFee = Math.max(round2(deliveryFee || 0), 0);
   const cleanDiscountVal = Math.max(Number(discountValue) || 0, 0);
 
   let discountAmount = 0;
@@ -34,7 +36,9 @@ const calculateBillAmounts = ({
   const discountedSubtotal = Math.max(round2(cleanSubtotal - discountAmount), 0);
   const taxAmount = round2((discountedSubtotal * cleanTaxRate) / 100);
   const serviceChargeAmount = round2((discountedSubtotal * cleanServiceRate) / 100);
-  const finalAmount = round2(discountedSubtotal + taxAmount + serviceChargeAmount);
+  const finalAmount = round2(
+    discountedSubtotal + taxAmount + serviceChargeAmount + cleanDeliveryFee
+  );
 
   return {
     subtotal: cleanSubtotal,
@@ -42,6 +46,7 @@ const calculateBillAmounts = ({
     taxAmount,
     serviceChargeRate: cleanServiceRate,
     serviceChargeAmount,
+    deliveryFee: cleanDeliveryFee,
     discountType: ['none', 'percentage', 'fixed'].includes(discountType) ? discountType : 'none',
     discountValue: cleanDiscountVal,
     discountAmount,
@@ -82,12 +87,18 @@ const generateBillForOrder = async (orderId, options = {}, staffUser = null) => 
 
   const serverSubtotal = itemsSnapshot.reduce((sum, item) => sum + item.lineTotal, 0);
 
+  const defaultServiceRate =
+    order.orderType === 'dine-in' ? config.defaultServiceChargeRate : 0;
+
   const amounts = calculateBillAmounts({
     subtotal: serverSubtotal,
-    taxRate: options.taxRate ?? config.defaultTaxRate,
-    serviceChargeRate: options.serviceChargeRate ?? config.defaultServiceChargeRate,
-    discountType: options.discountType ?? 'none',
-    discountValue: options.discountValue ?? 0,
+    taxRate: options.taxRate ?? order.taxRate ?? config.defaultTaxRate,
+    serviceChargeRate: options.serviceChargeRate ?? order.serviceChargeRate ?? defaultServiceRate,
+    deliveryFee: options.deliveryFee ?? order.deliveryFee ?? 0,
+    discountType:
+      options.discountType ?? (order.discountAmount > 0 ? 'fixed' : 'none'),
+    discountValue:
+      options.discountValue ?? (order.discountAmount > 0 ? order.discountAmount : 0),
   });
 
   if (existingBill) {
@@ -120,7 +131,10 @@ const generateBillForOrder = async (orderId, options = {}, staffUser = null) => 
  * Records a simulated payment (Cash / Card / UPI), marks Bill paid,
  * completes the Order, frees the Table if requested, and emits Socket.IO updates.
  */
-const recordPaymentForBill = async ({ billId, method, transactionRef = '', notes = '', closeTable = true }, staffUser) => {
+const recordPaymentForBill = async (
+  { billId, method, transactionRef = '', notes = '', closeTable = true, completeOrder = true },
+  staffUser
+) => {
   const bill = await Bill.findById(billId);
   if (!bill) {
     const err = new Error('Bill not found.');
@@ -156,11 +170,15 @@ const recordPaymentForBill = async ({ billId, method, transactionRef = '', notes
   bill.paymentStatus = 'paid';
   await bill.save();
 
-  const updatedOrder = await Order.findByIdAndUpdate(
-    bill.order,
-    { status: 'completed' },
-    { new: true }
-  );
+  const orderUpdate = {
+    paymentStatus: 'paid',
+    paymentMethod: method,
+  };
+  if (completeOrder) {
+    orderUpdate.status = 'completed';
+  }
+
+  const updatedOrder = await Order.findByIdAndUpdate(bill.order, orderUpdate, { new: true });
 
   // Free the table if closing session and no other active unpaid orders exist on this table
   if (closeTable && bill.table) {

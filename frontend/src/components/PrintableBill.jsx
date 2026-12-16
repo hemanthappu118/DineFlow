@@ -76,6 +76,12 @@ export default function PrintableBill({ bill, payment = null, onClose }) {
             <span>Service Charge ({bill.serviceChargeRate}%)</span>
             <span>₹{Number(bill.serviceChargeAmount).toFixed(2)}</span>
           </div>
+          {bill.deliveryFee > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Delivery Fee</span>
+              <span>₹{Number(bill.deliveryFee).toFixed(2)}</span>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '1.1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.5rem', marginTop: '0.25rem', color: 'var(--accent-gold)' }}>
             <span>Final Payable</span>
             <span>₹{Number(bill.finalAmount).toFixed(2)}</span>

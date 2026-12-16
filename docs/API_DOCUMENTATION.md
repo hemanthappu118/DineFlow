@@ -7,25 +7,26 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 ---
 
 ## 1. System Health
-- `GET /api/health` — Returns Express runtime and live MongoDB connection state (`200` connected, `503` disconnected).
+- `GET /api/health` — Returns Express runtime and live MongoDB connection state (`200` connected, `503` disconnected with troubleshooting hint).
 
 ---
 
-## 2. Authentication (`/api/auth`)
-- `POST /api/auth/register` — Public Customer registration (`name`, `email`, `password`, `phone`). Returns JWT + user.
+## 2. Authentication & Profile (`/api/auth`)
+- `POST /api/auth/register` — Public Customer registration (`name`, `email`, `password`, `phone`, optional `address`). Returns JWT + user.
 - `POST /api/auth/login` — Login for any role (`email`, `password`). Returns JWT + user.
 - `GET /api/auth/me` *(Protected)* — Returns authenticated user profile.
+- `PUT /api/auth/profile` *(Protected)* — Update `name`, `phone`, and saved `address`.
 
 ---
 
 ## 3. Menu & Categories (`/api/menu`)
-- `GET /api/menu/categories` — List categories (`?activeOnly=true`).
+- `GET /api/menu/categories` — List all 11 food categories (`?activeOnly=true`).
 - `POST /api/menu/categories` *(Admin)* — Create category.
 - `PUT /api/menu/categories/:id` *(Admin)* — Update category.
 - `DELETE /api/menu/categories/:id` *(Admin)* — Delete category (blocked if linked items exist).
-- `GET /api/menu/items` — List menu items (`?search=&category=&isVeg=&availableOnly=&sort=`).
+- `GET /api/menu/items` — List menu items (`?search=&category=&cuisine=&isVeg=&isPopular=&minPrice=&maxPrice=&availableOnly=&sort=`). Supports 8 cuisines (`Indian`, `Italian`, `Chinese`, `Mexican`, `Japanese`, `Thai`, `American`, `Korean`).
 - `GET /api/menu/items/:id` — Get single dish details.
-- `POST /api/menu/items` *(Admin, multipart/form-data)* — Create dish with optional `imageFile` upload (`JPG/PNG/WEBP`, max 3MB).
+- `POST /api/menu/items` *(Admin, multipart/form-data)* — Create dish with `cuisine`, `spiceLevel`, `isPopular`, and optional `imageFile` upload (`JPG/PNG/WEBP`, max 3MB).
 - `PUT /api/menu/items/:id` *(Admin, multipart/form-data)* — Update dish and/or replace image.
 - `DELETE /api/menu/items/:id` *(Admin)* — Delete dish.
 
@@ -53,8 +54,8 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 ---
 
 ## 6. Orders & KOT (`/api/orders`)
-- `POST /api/orders` *(Optional Auth)* — Guest QR, Customer, or Waiter places an order. Validates item availability & server prices, deducts linked inventory, creates `Order` + `KOT`, marks table `occupied`, and broadcasts Socket.IO events. Supports `idempotencyKey`.
-- `GET /api/orders/track/:orderNumber` — Public order & KOT status tracking by `ORD-...` number.
+- `POST /api/orders` *(Optional Auth)* — Guest QR, Customer, or Waiter places an order (`dine-in`, `delivery`, or `takeaway`). Validates delivery address & phone when `orderType === 'delivery'`, validates promo codes (`DINE10`, `WELCOME50`), computes tax (5%), service charge (5% dine-in) or delivery fee (₹30), verifies payment (`cod`, `pay-at-counter`, or verified `upi`/`card` test payment), creates `Order` + `KOT` + `Bill`, marks dine-in table `occupied`, and broadcasts Socket.IO events.
+- `GET /api/orders/track/:orderNumber` — Public order, KOT & bill tracking by `ORD-...` number.
 - `GET /api/orders/my` *(Customer, Admin)* — List customer's orders.
 - `GET /api/orders` *(Waiter, Kitchen, Admin)* — List restaurant orders (`?status=&orderType=`).
 - `GET /api/orders/:id` *(Protected)* — Get order, KOT, and bill details.
@@ -65,7 +66,7 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 ---
 
 ## 7. Billing & Simulated Payments (`/api/bills`)
-- `POST /api/bills/generate` *(Waiter, Admin)* — Calculate subtotal, tax %, service charge %, and discount on the backend and save `Bill`.
+- `POST /api/bills/generate` *(Waiter, Admin)* — Calculate subtotal, tax %, service charge %, delivery fee, and discount on the backend and save `Bill`.
 - `GET /api/bills/my` *(Customer, Admin)* — Customer bill history.
 - `GET /api/bills` *(Waiter, Admin)* — List all bills.
 - `GET /api/bills/:id` *(Protected)* — Fetch single bill + payment receipt.
@@ -90,10 +91,4 @@ All protected routes require `Authorization: Bearer <JWT_TOKEN>`.
 ## 9. Socket.IO Real-Time Events
 - **Rooms**: `role:kitchen`, `role:waiter`, `role:admin`, `user:<id>`, `order:<orderId>`, `table:<tableId>`.
 - **Client → Server**: `join:order`, `join:table`.
-- **Server → Client**:
-  - `order:new` → New order & KOT created (`role:kitchen`, `role:waiter`, `role:admin`).
-  - `kot:updated` → Kitchen updated KOT status.
-  - `order:statusUpdated` → Synced order progress.
-  - `order:ready` → Alert sent to Waiter & Order tracker when food is ready.
-  - `table:updated` → Table availability/occupancy changed.
-  - `bill:paid` → Bill paid and session closed.
+- **Server → Client**: `order:new`, `kot:updated`, `order:statusUpdated`, `order:ready`, `table:updated`, `bill:paid`.

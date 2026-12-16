@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Plus, Edit2, Trash2, Upload } from 'lucide-react';
+import { Plus, Edit2, Trash2, Upload, Search } from 'lucide-react';
 import { menuService } from '../../services/menuService';
 import { useToast } from '../../hooks/useToast';
 import Loader from '../../components/Loader';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
 const FALLBACK_IMAGE = '/uploads/seed/fallback.svg';
+const CUISINES = ['Indian', 'Italian', 'Chinese', 'Mexican', 'Japanese', 'Thai', 'American', 'Korean'];
+const SPICE_LEVELS = ['None', 'Mild', 'Medium', 'Spicy'];
 
 const INITIAL_FORM = {
   name: '',
   description: '',
   price: '',
+  cuisine: 'Indian',
   category: '',
+  spiceLevel: 'Medium',
   preparationTime: 15,
   isVeg: true,
   isAvailable: true,
+  isPopular: false,
   tags: '',
   image: '',
 };
@@ -22,6 +27,7 @@ const INITIAL_FORM = {
 export default function AdminMenuPage() {
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -33,7 +39,7 @@ export default function AdminMenuPage() {
   const { showToast } = useToast();
 
   const loadAll = () => {
-    Promise.all([menuService.getItems(), menuService.getCategories()])
+    Promise.all([menuService.getItems(), menuService.getCategories({ activeOnly: 'true' })])
       .then(([iRes, cRes]) => {
         setItems(iRes.items || []);
         setCategories(cRes.categories || []);
@@ -58,10 +64,13 @@ export default function AdminMenuPage() {
       name: item.name,
       description: item.description || '',
       price: item.price,
-      category: item.category?._id || '',
+      cuisine: item.cuisine || 'Indian',
+      category: item.category?._id || categories[0]?._id || '',
+      spiceLevel: item.spiceLevel || 'Medium',
       preparationTime: item.preparationTime || 15,
       isVeg: item.isVeg,
       isAvailable: item.isAvailable,
+      isPopular: Boolean(item.isPopular),
       tags: (item.tags || []).join(', '),
       image: item.image || '',
     });
@@ -113,16 +122,39 @@ export default function AdminMenuPage() {
 
   if (loading) return <Loader text="Loading menu catalog..." />;
 
+  const filteredItems = items.filter((item) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      (item.cuisine || '').toLowerCase().includes(q) ||
+      (item.category?.name || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Menu Management</h1>
-          <p className="page-subtitle">Create, edit, upload dish photos, and toggle live availability</p>
+          <h1 className="page-title">Menu Management ({items.length})</h1>
+          <p className="page-subtitle">Manage cuisines, categories, pricing, popular picks, and food photos</p>
         </div>
-        <button className="btn btn-primary" onClick={openCreate}>
-          <Plus size={16} /> Add Menu Item
-        </button>
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ position: 'relative' }}>
+            <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              className="form-control"
+              style={{ paddingLeft: '2.2rem', width: '220px' }}
+              placeholder="Search menu..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <button className="btn btn-primary" onClick={openCreate}>
+            <Plus size={16} /> Add Menu Item
+          </button>
+        </div>
       </div>
 
       <div className="table-wrap">
@@ -130,6 +162,7 @@ export default function AdminMenuPage() {
           <thead>
             <tr>
               <th>Dish</th>
+              <th>Cuisine</th>
               <th>Category</th>
               <th>Price</th>
               <th>Type</th>
@@ -138,28 +171,32 @@ export default function AdminMenuPage() {
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => (
+            {filteredItems.map((item) => (
               <tr key={item._id}>
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
                     <img
                       src={item.image || FALLBACK_IMAGE}
                       alt={item.name}
+                      referrerPolicy="no-referrer"
                       onError={(e) => {
-                        e.currentTarget.src = FALLBACK_IMAGE;
+                        if (!e.currentTarget.src.endsWith(FALLBACK_IMAGE)) {
+                          e.currentTarget.src = FALLBACK_IMAGE;
+                        }
                       }}
-                      style={{ width: '44px', height: '44px', borderRadius: '8px', objectFit: 'cover' }}
+                      style={{ width: '46px', height: '46px', borderRadius: '8px', objectFit: 'cover' }}
                     />
                     <div>
                       <strong>{item.name}</strong>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                        {item.preparationTime} mins
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        {item.preparationTime} mins {item.isPopular ? '· Popular' : ''}
                       </div>
                     </div>
                   </div>
                 </td>
+                <td><span className="badge badge-warning">{item.cuisine || 'Indian'}</span></td>
                 <td>{item.category?.name || '—'}</td>
-                <td><strong>₹{Number(item.price).toFixed(2)}</strong></td>
+                <td><strong>₹{Number(item.price).toFixed(0)}</strong></td>
                 <td>
                   <span className={`badge ${item.isVeg ? 'badge-success' : 'badge-danger'}`}>
                     {item.isVeg ? 'Veg' : 'Non-Veg'}
@@ -204,6 +241,18 @@ export default function AdminMenuPage() {
 
             <div className="form-row">
               <div className="form-group">
+                <label className="form-label">Cuisine</label>
+                <select
+                  className="form-control"
+                  value={form.cuisine}
+                  onChange={(e) => setForm({ ...form, cuisine: e.target.value })}
+                >
+                  {CUISINES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
                 <label className="form-label">Category</label>
                 <select
                   className="form-control"
@@ -216,17 +265,32 @@ export default function AdminMenuPage() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="form-row">
               <div className="form-group">
                 <label className="form-label">Price (₹)</label>
                 <input
                   type="number"
                   min={0}
-                  step="0.01"
+                  step="1"
                   className="form-control"
                   value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                   required
                 />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Spice Level</label>
+                <select
+                  className="form-control"
+                  value={form.spiceLevel}
+                  onChange={(e) => setForm({ ...form, spiceLevel: e.target.value })}
+                >
+                  {SPICE_LEVELS.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -252,18 +316,19 @@ export default function AdminMenuPage() {
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Tags (comma separated)</label>
+                <label className="form-label">Image URL (optional)</label>
                 <input
                   type="text"
                   className="form-control"
-                  value={form.tags}
-                  onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                  placeholder="https://..."
+                  value={form.image}
+                  onChange={(e) => setForm({ ...form, image: e.target.value })}
                 />
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label"><Upload size={14} /> Upload Dish Photo (JPG/PNG/WEBP, max 3MB)</label>
+              <label className="form-label"><Upload size={14} /> Or Upload Dish Photo (JPG/PNG/WEBP, max 3MB)</label>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -272,14 +337,18 @@ export default function AdminMenuPage() {
               />
             </div>
 
-            <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', gap: '1.1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
                 <input type="checkbox" checked={form.isVeg} onChange={(e) => setForm({ ...form, isVeg: e.target.checked })} />
                 <span>Vegetarian</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
                 <input type="checkbox" checked={form.isAvailable} onChange={(e) => setForm({ ...form, isAvailable: e.target.checked })} />
-                <span>Available on Menu</span>
+                <span>Available</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
+                <input type="checkbox" checked={form.isPopular} onChange={(e) => setForm({ ...form, isPopular: e.target.checked })} />
+                <span>Popular Pick</span>
               </label>
             </div>
 

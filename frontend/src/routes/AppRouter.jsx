@@ -33,6 +33,7 @@ import RegisterPage from '../pages/public/RegisterPage';
 import ReservationPage from '../pages/public/ReservationPage';
 import ReservationLookupPage from '../pages/public/ReservationLookupPage';
 import OrderTrackingPublicPage from '../pages/public/OrderTrackingPublicPage';
+import WishlistPage from '../pages/public/WishlistPage';
 
 // Customer Pages
 import CustomerDashboard from '../pages/customer/CustomerDashboard';
@@ -108,6 +109,7 @@ export default function AppRouter() {
         <Route path="/" element={<HomePage />} />
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/menu/:id" element={<FoodDetailsPage />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/scan/:qrIdentifier" element={<ScanQrPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

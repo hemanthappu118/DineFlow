@@ -21,7 +21,10 @@ router.post(
   optionalAuth,
   [
     body('items').isArray({ min: 1 }).withMessage('Order must contain at least one item'),
-    body('orderType').optional().isIn(['dine-in', 'takeaway']).withMessage('Invalid order type'),
+    body('orderType')
+      .optional()
+      .isIn(['dine-in', 'delivery', 'takeaway'])
+      .withMessage('Invalid order type'),
     handleValidationErrors,
   ],
   createOrder

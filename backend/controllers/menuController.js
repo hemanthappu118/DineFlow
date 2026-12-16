@@ -78,22 +78,49 @@ const deleteCategory = async (req, res, next) => {
 
 const getMenuItems = async (req, res, next) => {
   try {
-    const { search, category, isVeg, availableOnly, sort } = req.query;
+    const {
+      search,
+      category,
+      cuisine,
+      isVeg,
+      isPopular,
+      minPrice,
+      maxPrice,
+      availableOnly,
+      sort,
+    } = req.query;
+
     const filter = {};
 
     if (category && category !== 'all') {
       filter.category = category;
     }
+    if (cuisine && cuisine !== 'all') {
+      filter.cuisine = cuisine;
+    }
     if (isVeg === 'true') filter.isVeg = true;
     if (isVeg === 'false') filter.isVeg = false;
+    if (isPopular === 'true') filter.isPopular = true;
     if (availableOnly === 'true') filter.isAvailable = true;
+
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      filter.price = {};
+      if (minPrice !== undefined && minPrice !== '') filter.price.$gte = Number(minPrice);
+      if (maxPrice !== undefined && maxPrice !== '') filter.price.$lte = Number(maxPrice);
+    }
 
     if (search && search.trim()) {
       const regex = new RegExp(search.trim(), 'i');
-      filter.$or = [{ name: regex }, { description: regex }, { tags: regex }];
+      filter.$or = [
+        { name: regex },
+        { description: regex },
+        { cuisine: regex },
+        { tags: regex },
+      ];
     }
 
-    let sortOption = { createdAt: -1 };
+    let sortOption = { isPopular: -1, createdAt: -1 };
+    if (sort === 'popular') sortOption = { isPopular: -1, price: 1 };
     if (sort === 'price_asc') sortOption = { price: 1 };
     if (sort === 'price_desc') sortOption = { price: -1 };
     if (sort === 'name_asc') sortOption = { name: 1 };
@@ -126,9 +153,12 @@ const createMenuItem = async (req, res, next) => {
       name,
       description,
       price,
+      cuisine = 'Indian',
       category,
       isAvailable,
       isVeg,
+      isPopular,
+      spiceLevel = 'Medium',
       preparationTime,
       tags,
       image,
@@ -151,10 +181,13 @@ const createMenuItem = async (req, res, next) => {
       name,
       description,
       price: Number(price),
+      cuisine,
       category,
       image: imagePath,
       isAvailable: isAvailable === undefined ? true : isAvailable === 'true' || isAvailable === true,
       isVeg: isVeg === undefined ? true : isVeg === 'true' || isVeg === true,
+      isPopular: isPopular === 'true' || isPopular === true,
+      spiceLevel,
       preparationTime: preparationTime ? Number(preparationTime) : 15,
       tags: parsedTags,
     });
@@ -186,6 +219,9 @@ const updateMenuItem = async (req, res, next) => {
     }
     if (updates.isVeg !== undefined) {
       updates.isVeg = updates.isVeg === 'true' || updates.isVeg === true;
+    }
+    if (updates.isPopular !== undefined) {
+      updates.isPopular = updates.isPopular === 'true' || updates.isPopular === true;
     }
     if (typeof updates.tags === 'string') {
       updates.tags = updates.tags

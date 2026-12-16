@@ -1,15 +1,21 @@
 const Order = require('../models/Order');
 const KOT = require('../models/KOT');
+const Bill = require('../models/Bill');
 const MenuItem = require('../models/MenuItem');
 const Table = require('../models/Table');
 const Inventory = require('../models/Inventory');
+const config = require('../config/env');
 const { generateOrderNumber, generateKotNumber } = require('../utils/codeGenerator');
+const { calculateBillAmounts, generateBillForOrder, recordPaymentForBill } = require('./billingService');
 const { emitSocketEvent } = require('../sockets');
 
+const DELIVERY_FEE_INR = 30;
+
 /**
- * Validates food items, computes authoritative server-side totals,
- * deducts optional linked inventory ingredients, creates the Order + KOT in MongoDB,
- * updates table occupancy, and broadcasts real-time Socket.IO events.
+ * Validates food items, computes authoritative server-side totals (including tax,
+ * service/delivery fee, and validated promo discount), verifies online test/gateway
+ * payment when chosen, deducts optional linked inventory ingredients, creates the
+ * Order + KOT + Bill in MongoDB, updates table occupancy, and broadcasts Socket.IO events.
  */
 const createOrderWithKot = async (payload, actor = null) => {
   const {
@@ -17,10 +23,14 @@ const createOrderWithKot = async (payload, actor = null) => {
     qrIdentifier = null,
     items = [],
     orderType = 'dine-in',
+    deliveryAddress = {},
     guestName = '',
     guestPhone = '',
     notes = '',
     priority = 'normal',
+    discountCode = '',
+    paymentMethod = orderType === 'delivery' ? 'cod' : 'pay-at-counter',
+    paymentVerification = null,
     idempotencyKey = null,
   } = payload;
 
@@ -32,7 +42,8 @@ const createOrderWithKot = async (payload, actor = null) => {
       .populate('waiter', 'name');
     if (existingOrder) {
       const existingKot = await KOT.findOne({ order: existingOrder._id });
-      return { order: existingOrder, kot: existingKot, duplicate: true };
+      const existingBill = await Bill.findOne({ order: existingOrder._id });
+      return { order: existingOrder, kot: existingKot, bill: existingBill, duplicate: true };
     }
   }
 
@@ -40,6 +51,29 @@ const createOrderWithKot = async (payload, actor = null) => {
     const err = new Error('Please add at least one food item to place an order.');
     err.statusCode = 400;
     throw err;
+  }
+
+  // Validate delivery customer details & address strictly on the backend
+  if (orderType === 'delivery') {
+    if (!guestName || !guestName.trim()) {
+      const err = new Error('Customer name is required for delivery orders.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!guestPhone || guestPhone.replace(/\D/g, '').length < 10) {
+      const err = new Error('A valid 10-digit phone number is required for delivery orders.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (
+      !deliveryAddress?.fullAddress?.trim() ||
+      !deliveryAddress?.city?.trim() ||
+      !deliveryAddress?.pincode?.trim()
+    ) {
+      const err = new Error('Full delivery street address, city, and pincode are required.');
+      err.statusCode = 400;
+      throw err;
+    }
   }
 
   // Resolve table by tableId or qrIdentifier for dine-in orders
@@ -67,7 +101,7 @@ const createOrderWithKot = async (payload, actor = null) => {
 
   const validatedItems = [];
   const inventoryDeductions = new Map();
-  let totalAmount = 0;
+  let subtotal = 0;
 
   for (const entry of items) {
     const itemId = String(entry.menuItemId || entry.menuItem || '');
@@ -108,7 +142,7 @@ const createOrderWithKot = async (payload, actor = null) => {
     }
 
     const linePrice = Number(menuDoc.price);
-    totalAmount += linePrice * quantity;
+    subtotal += linePrice * quantity;
 
     validatedItems.push({
       menuItem: menuDoc._id,
@@ -117,6 +151,74 @@ const createOrderWithKot = async (payload, actor = null) => {
       quantity,
       specialInstructions: (entry.specialInstructions || '').trim(),
     });
+  }
+
+  // Validate optional promo code strictly on the server
+  const cleanCode = String(discountCode || '').trim().toUpperCase();
+  let discountType = 'none';
+  let discountValue = 0;
+  if (cleanCode) {
+    if (cleanCode === 'DINE10') {
+      if (subtotal < 499) {
+        const err = new Error('Promo code DINE10 requires a minimum subtotal of ₹499.');
+        err.statusCode = 400;
+        throw err;
+      }
+      discountType = 'percentage';
+      discountValue = 10;
+    } else if (cleanCode === 'WELCOME50') {
+      if (subtotal < 299) {
+        const err = new Error('Promo code WELCOME50 requires a minimum subtotal of ₹299.');
+        err.statusCode = 400;
+        throw err;
+      }
+      discountType = 'fixed';
+      discountValue = 50;
+    } else {
+      const err = new Error(`Promo code "${cleanCode}" is invalid or expired.`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  // Compute authoritative tax, service charge, delivery fee, and final total
+  const taxRate = config.defaultTaxRate;
+  const serviceChargeRate = orderType === 'dine-in' ? config.defaultServiceChargeRate : 0;
+  const deliveryFee = orderType === 'delivery' ? DELIVERY_FEE_INR : 0;
+
+  const billTotals = calculateBillAmounts({
+    subtotal,
+    taxRate,
+    serviceChargeRate,
+    deliveryFee,
+    discountType,
+    discountValue,
+  });
+
+  // Validate payment method & online verification BEFORE creating order
+  const validMethods = ['cod', 'pay-at-counter', 'cash', 'card', 'upi'];
+  if (!validMethods.includes(paymentMethod)) {
+    const err = new Error('Invalid payment method selected.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const isOnlinePrepay = ['upi', 'card'].includes(paymentMethod);
+  if (isOnlinePrepay) {
+    const liveGatewayConfigured = Boolean(process.env.PAYMENT_GATEWAY_KEY);
+    const hasVerifiedTestToken =
+      config.nodeEnv !== 'production' &&
+      paymentVerification?.mode === 'test' &&
+      paymentVerification?.confirmed === true &&
+      String(paymentVerification?.transactionRef || '').trim().length >= 4;
+
+    if (!liveGatewayConfigured && !hasVerifiedTestToken) {
+      const err = new Error(
+        'Online payment was not verified. Please complete the Test Payment verification step or select Cash on Delivery.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
   }
 
   // Verify sufficient stock for any linked inventory items before saving the order
@@ -137,8 +239,6 @@ const createOrderWithKot = async (payload, actor = null) => {
     });
   }
 
-  totalAmount = Math.round(totalAmount * 100) / 100;
-
   const orderNumber = generateOrderNumber();
   const kotNumber = generateKotNumber();
 
@@ -147,18 +247,40 @@ const createOrderWithKot = async (payload, actor = null) => {
   const resolvedWaiter =
     actor && (actor.role === 'waiter' || actor.role === 'admin') ? actor._id : null;
 
+  const orderLabel =
+    tableDoc ? tableDoc.tableNumber : orderType === 'delivery' ? 'Delivery' : 'Takeaway';
+
   const order = await Order.create({
     orderNumber,
     table: tableDoc ? tableDoc._id : null,
-    tableNumber: tableDoc ? tableDoc.tableNumber : 'Takeaway',
+    tableNumber: orderLabel,
     customer: resolvedCustomer,
     guestName: guestName || (actor ? actor.name : 'Walk-in / QR Guest'),
     guestPhone: guestPhone || actor?.phone || '',
     waiter: resolvedWaiter,
     items: validatedItems,
     orderType,
+    deliveryAddress:
+      orderType === 'delivery'
+        ? {
+            fullAddress: deliveryAddress.fullAddress.trim(),
+            city: deliveryAddress.city.trim(),
+            pincode: deliveryAddress.pincode.trim(),
+            landmark: (deliveryAddress.landmark || '').trim(),
+          }
+        : {},
     status: 'pending',
-    totalAmount,
+    subtotal: billTotals.subtotal,
+    taxRate: billTotals.taxRate,
+    taxAmount: billTotals.taxAmount,
+    serviceChargeRate: billTotals.serviceChargeRate,
+    serviceChargeAmount: billTotals.serviceChargeAmount,
+    deliveryFee: billTotals.deliveryFee,
+    discountCode: cleanCode,
+    discountAmount: billTotals.discountAmount,
+    totalAmount: billTotals.finalAmount,
+    paymentMethod,
+    paymentStatus: 'unpaid',
     notes: notes.trim(),
     idempotencyKey: idempotencyKey || undefined,
   });
@@ -180,6 +302,37 @@ const createOrderWithKot = async (payload, actor = null) => {
     priority: priority === 'high' ? 'high' : 'normal',
     notes: order.notes,
   });
+
+  // Automatically generate itemized Bill in MongoDB
+  let bill = await generateBillForOrder(
+    order._id,
+    {
+      taxRate: billTotals.taxRate,
+      serviceChargeRate: billTotals.serviceChargeRate,
+      deliveryFee: billTotals.deliveryFee,
+      discountType,
+      discountValue,
+    },
+    actor
+  );
+
+  // If online test payment was explicitly verified, record the Payment (keeping order active in kitchen)
+  let payment = null;
+  if (isOnlinePrepay) {
+    const payResult = await recordPaymentForBill(
+      {
+        billId: bill._id,
+        method: paymentMethod,
+        transactionRef: paymentVerification.transactionRef,
+        notes: 'Customer checkout verified test payment',
+        closeTable: false,
+        completeOrder: false,
+      },
+      actor
+    );
+    bill = payResult.bill;
+    payment = payResult.payment;
+  }
 
   // Mark table as occupied when dine-in order is placed
   if (tableDoc) {
@@ -205,7 +358,7 @@ const createOrderWithKot = async (payload, actor = null) => {
     });
   }
 
-  return { order: populatedOrder, kot, duplicate: false };
+  return { order: populatedOrder, kot, bill, payment, duplicate: false };
 };
 
 const ALLOWED_KOT_TRANSITIONS = {
@@ -278,7 +431,7 @@ const updateKotStatus = async (kotId, nextStatus, staffUser) => {
 
   if (nextStatus === 'ready') {
     emitSocketEvent(['role:waiter', 'role:admin', `order:${kot.order}`], 'order:ready', {
-      message: `Order ${kot.orderNumber} (Table ${kot.tableNumber}) is READY to serve!`,
+      message: `Order ${kot.orderNumber} (${kot.tableNumber}) is READY!`,
       order,
       kot,
     });

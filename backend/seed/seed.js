@@ -14,10 +14,13 @@ const Payment = require('../models/Payment');
 const { generateTableQrDataUrl } = require('../utils/qrHelper');
 const { ensureSeedFoodImages } = require('./generateFoodAssets');
 
+const wmPhoto = (fileName) =>
+  `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}?width=720`;
+
 /**
  * Repeatable, non-destructive database seed script for DineFlow.
- * Safe to run multiple times: checks for existing records by unique keys
- * before inserting and never drops existing user or operational data.
+ * Safe to run multiple times: checks for existing records before inserting,
+ * upgrades legacy placeholder seed items cleanly without deleting user data.
  */
 const runSeed = async () => {
   if (process.env.NODE_ENV === 'production') {
@@ -25,7 +28,8 @@ const runSeed = async () => {
     process.exit(1);
   }
 
-  await connectDB();
+  await connectDB({ exitOnFail: true });
+  // Keep local fallback SVG asset available in /uploads/seed/fallback.svg
   ensureSeedFoodImages();
 
   const demoPassword = process.env.DEMO_PASSWORD || 'Demo@1234';
@@ -38,6 +42,7 @@ const runSeed = async () => {
       password: demoPassword,
       role: 'admin',
       phone: '9876543210',
+      address: 'DineFlow HQ, MG Road, Bengaluru',
     },
     {
       name: 'Rohan Verma (Waiter)',
@@ -45,6 +50,7 @@ const runSeed = async () => {
       password: demoPassword,
       role: 'waiter',
       phone: '9876543211',
+      address: 'Indiranagar, Bengaluru',
     },
     {
       name: 'Chef Vikram (Kitchen)',
@@ -52,6 +58,7 @@ const runSeed = async () => {
       password: demoPassword,
       role: 'kitchen',
       phone: '9876543212',
+      address: 'Koramangala, Bengaluru',
     },
     {
       name: 'Priya Nair (Customer)',
@@ -59,6 +66,7 @@ const runSeed = async () => {
       password: demoPassword,
       role: 'customer',
       phone: '9876543213',
+      address: '42 Residency Road, Ashok Nagar, Bengaluru 560025',
     },
   ];
 
@@ -68,17 +76,39 @@ const runSeed = async () => {
     if (!user) {
       user = await User.create(u);
       console.log(`[Seed] Created user: ${u.email} (${u.role})`);
+    } else if (!user.address && u.address) {
+      user.address = u.address;
+      await user.save();
     }
     userMap[u.role] = user;
   }
 
-  // 2. Seed Food Categories
+  // 2. Seed All 11 Food Categories (safely rename legacy Milestone-1 names if present)
+  const legacyRenames = [
+    { from: 'Starters & Appetizers', to: 'Starters' },
+    { from: 'Breads & Rice', to: 'Biryani & Rice' },
+  ];
+  for (const r of legacyRenames) {
+    const oldCat = await Category.findOne({ name: r.from });
+    const targetCat = await Category.findOne({ name: r.to });
+    if (oldCat && !targetCat) {
+      oldCat.name = r.to;
+      await oldCat.save();
+    }
+  }
+
   const categoryData = [
-    { name: 'Starters & Appetizers', description: 'Crisp small plates and tandoor starters', displayOrder: 1 },
-    { name: 'Main Course', description: 'Signature curries, grills, and chef specials', displayOrder: 2 },
-    { name: 'Wood-Fired & Pasta', description: 'Artisanal pizzas and creamy pastas', displayOrder: 3 },
-    { name: 'Breads & Rice', description: 'Freshly baked naans and fragrant biryanis', displayOrder: 4 },
-    { name: 'Beverages & Desserts', description: 'Craft coolers, brews, and indulgent sweets', displayOrder: 5 },
+    { name: 'Starters', description: 'Crisp appetizers, tandoor bites, and global small plates', displayOrder: 1 },
+    { name: 'Main Course', description: 'Signature curries, grills, and hearty international mains', displayOrder: 2 },
+    { name: 'Biryani & Rice', description: 'Fragrant dum biryanis, wok-fried rice, and rice bowls', displayOrder: 3 },
+    { name: 'Pizza', description: 'Hand-stretched stone-baked artisan pizzas', displayOrder: 4 },
+    { name: 'Pasta', description: 'Classic Italian sauces tossed with fresh pasta', displayOrder: 5 },
+    { name: 'Burgers & Sandwiches', description: 'Gourmet burgers, quesadillas, and toasted club sandwiches', displayOrder: 6 },
+    { name: 'Noodles', description: 'Wok-tossed noodles, ramen, and street-style pad thai', displayOrder: 7 },
+    { name: 'Soups', description: 'Warm broths and comforting international soups', displayOrder: 8 },
+    { name: 'Salads', description: 'Crisp garden greens, dressings, and fresh bowls', displayOrder: 9 },
+    { name: 'Desserts', description: 'Traditional Indian sweets and decadent baked classics', displayOrder: 10 },
+    { name: 'Beverages', description: 'Craft coolers, lassis, teas, and specialty brews', displayOrder: 11 },
   ];
 
   const categoryMap = {};
@@ -87,6 +117,10 @@ const runSeed = async () => {
     if (!existing) {
       existing = await Category.create(cat);
       console.log(`[Seed] Created category: ${cat.name}`);
+    } else {
+      existing.displayOrder = cat.displayOrder;
+      existing.description = cat.description;
+      await existing.save();
     }
     categoryMap[cat.name] = existing;
   }
@@ -113,154 +147,756 @@ const runSeed = async () => {
     invMap[inv.itemName] = existing;
   }
 
-  // 4. Seed Menu Items
+  // 4. Seed 36 International Menu Items across 8 Cuisines & 11 Categories with Realistic ₹ Pricing & Unique Verified Photos
   const menuData = [
-    {
-      name: 'Truffle Tomato Bruschetta',
-      description: 'Toasted sourdough topped with vine tomatoes, basil, and aged balsamic drizzle.',
-      price: 249,
-      category: categoryMap['Starters & Appetizers']._id,
-      image: '/uploads/seed/bruschetta.svg',
-      isVeg: true,
-      preparationTime: 10,
-      tags: ['starter', 'popular', 'vegetarian'],
-    },
+    // INDIAN
     {
       name: 'Charred Paneer Tikka',
-      description: 'Cottage cheese marinated in smoked yogurt and spices, roasted in clay tandoor.',
-      price: 329,
-      category: categoryMap['Starters & Appetizers']._id,
-      image: '/uploads/seed/paneer-tikka.svg',
+      cuisine: 'Indian',
+      category: categoryMap['Starters']._id,
+      price: 249,
       isVeg: true,
+      isPopular: true,
+      spiceLevel: 'Medium',
       preparationTime: 15,
-      tags: ['tandoor', 'spicy', 'bestseller'],
+      description: 'Cottage cheese marinated in yogurt, Kashmiri chili, and roasted in a clay tandoor.',
+      image: wmPhoto('Paneer_tikka_.jpg'),
+      tags: ['tandoor', 'paneer', 'bestseller'],
       ingredients: [{ inventoryItem: invMap['Fresh Paneer']._id, quantityUsed: 0.2 }],
     },
     {
-      name: 'Crispy Spiced Calamari',
-      description: 'Lightly battered calamari rings served with zesty garlic aioli.',
-      price: 399,
-      category: categoryMap['Starters & Appetizers']._id,
-      image: '/uploads/seed/crispy-calamari.svg',
-      isVeg: false,
-      preparationTime: 14,
-      tags: ['seafood', 'crispy'],
+      name: 'Crispy Punjabi Samosa',
+      cuisine: 'Indian',
+      category: categoryMap['Starters']._id,
+      price: 119,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Medium',
+      preparationTime: 10,
+      description: 'Golden pastry pockets stuffed with spiced potatoes, green peas, and mint chutney.',
+      image: wmPhoto('Samosa_1.jpg'),
+      tags: ['street-food', 'crispy', 'snack'],
     },
     {
       name: 'Royal Butter Chicken',
-      description: 'Slow-simmered tandoori chicken in velvety tomato-fenugreek makhani gravy.',
-      price: 449,
+      cuisine: 'Indian',
       category: categoryMap['Main Course']._id,
-      image: '/uploads/seed/butter-chicken.svg',
+      price: 329,
       isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Mild',
       preparationTime: 20,
-      tags: ['chef-special', 'bestseller'],
+      description: 'Tender tandoori chicken simmered in rich tomato, butter, and kasuri methi gravy.',
+      image: wmPhoto('Butter_Chicken.jpg'),
+      tags: ['curry', 'chef-special', 'bestseller'],
       ingredients: [{ inventoryItem: invMap['Chicken Breast']._id, quantityUsed: 0.25 }],
     },
     {
-      name: 'Herb-Crusted Salmon Steak',
-      description: 'Pan-seared salmon fillet with lemon butter caper sauce and roasted greens.',
-      price: 699,
+      name: 'Classic Masala Dosa',
+      cuisine: 'Indian',
       category: categoryMap['Main Course']._id,
-      image: '/uploads/seed/salmon-steak.svg',
-      isVeg: false,
-      preparationTime: 22,
-      tags: ['gourmet', 'high-protein'],
-      ingredients: [{ inventoryItem: invMap['Atlantic Salmon']._id, quantityUsed: 0.22 }],
-    },
-    {
-      name: 'Wood-Fired Margherita Pizza',
-      description: 'San Marzano tomato base, fresh buffalo mozzarella, and sweet basil leaves.',
-      price: 379,
-      category: categoryMap['Wood-Fired & Pasta']._id,
-      image: '/uploads/seed/margherita-pizza.svg',
+      price: 169,
       isVeg: true,
-      preparationTime: 16,
-      tags: ['pizza', 'classic', 'bestseller'],
-      ingredients: [{ inventoryItem: invMap['Mozzarella Cheese']._id, quantityUsed: 0.15 }],
-    },
-    {
-      name: 'Wild Mushroom Truffle Alfredo',
-      description: 'Fettuccine tossed in parmesan cream, roasted mushrooms, and white truffle oil.',
-      price: 429,
-      category: categoryMap['Wood-Fired & Pasta']._id,
-      image: '/uploads/seed/truffle-pasta.svg',
-      isVeg: true,
-      preparationTime: 18,
-      tags: ['pasta', 'creamy'],
-      ingredients: [{ inventoryItem: invMap['Truffle Oil']._id, quantityUsed: 0.02 }],
-    },
-    {
-      name: 'Hyderabadi Dum Biryani',
-      description: 'Fragrant saffron basmati rice layered with spiced aromatics and raita.',
-      price: 399,
-      category: categoryMap['Breads & Rice']._id,
-      image: '/uploads/seed/biryani.svg',
-      isVeg: false,
-      preparationTime: 22,
-      tags: ['biryani', 'bestseller'],
-      ingredients: [{ inventoryItem: invMap['Basmati Rice']._id, quantityUsed: 0.25 }],
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 12,
+      description: 'Crisp fermented rice crepe filled with tempered potato masala, sambar, and coconut chutney.',
+      image: wmPhoto('Masala_dosa.jpg'),
+      tags: ['south-indian', 'crispy', 'breakfast'],
     },
     {
       name: 'Butter Garlic Naan',
-      description: 'Fluffy clay-oven flatbread brushed with roasted garlic and salted butter.',
-      price: 89,
-      category: categoryMap['Breads & Rice']._id,
-      image: '/uploads/seed/garlic-naan.svg',
+      cuisine: 'Indian',
+      category: categoryMap['Main Course']._id,
+      price: 79,
       isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
       preparationTime: 8,
+      description: 'Fluffy tandoor-baked flatbread brushed with roasted garlic and salted butter.',
+      image: wmPhoto('Garlic_Naan.JPG'),
       tags: ['bread', 'tandoor'],
     },
     {
+      name: 'Hyderabadi Dum Biryani',
+      cuisine: 'Indian',
+      category: categoryMap['Biryani & Rice']._id,
+      price: 299,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Spicy',
+      preparationTime: 22,
+      description: 'Long-grain saffron basmati rice slow-cooked with spiced chicken, caramelized onions, and raita.',
+      image: wmPhoto('Hyderabadi_Biryani.jpg'),
+      tags: ['biryani', 'dum', 'bestseller'],
+      ingredients: [{ inventoryItem: invMap['Basmati Rice']._id, quantityUsed: 0.25 }],
+    },
+    {
       name: 'Saffron Mango Lassi',
-      description: 'Chilled Alphonso mango yogurt smoothie infused with cardamom and saffron.',
-      price: 159,
-      category: categoryMap['Beverages & Desserts']._id,
-      image: '/uploads/seed/mango-lassi.svg',
+      cuisine: 'Indian',
+      category: categoryMap['Beverages']._id,
+      price: 119,
       isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
       preparationTime: 5,
-      tags: ['drink', 'refreshing'],
+      description: 'Chilled Alphonso mango yogurt smoothie topped with saffron strands and crushed pistachios.',
+      image: wmPhoto('Mango_Lassi_.jpg'),
+      tags: ['drink', 'mango', 'refreshing'],
       ingredients: [{ inventoryItem: invMap['Alphonso Mango Pulp']._id, quantityUsed: 0.2 }],
     },
     {
-      name: 'Smoked Espresso Cold Brew',
-      description: 'Slow-steeped Arabica cold brew over crystal ice with orange zest.',
-      price: 179,
-      category: categoryMap['Beverages & Desserts']._id,
-      image: '/uploads/seed/espresso-tonic.svg',
+      name: 'Spiced Masala Chai',
+      cuisine: 'Indian',
+      category: categoryMap['Beverages']._id,
+      price: 79,
       isVeg: true,
-      preparationTime: 5,
-      tags: ['coffee', 'cold-brew'],
-      ingredients: [{ inventoryItem: invMap['Arabica Coffee Beans']._id, quantityUsed: 0.04 }],
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 6,
+      description: 'Assam black tea brewed with crushed cardamom, fresh ginger, and cinnamon.',
+      image: wmPhoto('Masala_Chai.JPG'),
+      tags: ['tea', 'hot', 'indian'],
+    },
+    {
+      name: 'Warm Gulab Jamun',
+      cuisine: 'Indian',
+      category: categoryMap['Desserts']._id,
+      price: 119,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
+      preparationTime: 8,
+      description: 'Soft khoya dumplings soaked in warm cardamom and rosewater sugar syrup.',
+      image: wmPhoto('1_Gulab_Jamun_Mithai_Sweets_of_India.jpg'),
+      tags: ['sweet', 'dessert', 'traditional'],
+    },
+
+    // ITALIAN
+    {
+      name: 'Crispy Spiced Calamari',
+      cuisine: 'Italian',
+      category: categoryMap['Starters']._id,
+      price: 289,
+      isVeg: false,
+      isPopular: false,
+      spiceLevel: 'Medium',
+      preparationTime: 14,
+      description: 'Lightly battered calamari rings served crisp with zesty garlic lemon aioli.',
+      image: wmPhoto('Fried_calamari.jpg'),
+      tags: ['seafood', 'crispy', 'calamari'],
+    },
+    {
+      name: 'Tomato Basil Bruschetta',
+      cuisine: 'Italian',
+      category: categoryMap['Starters']._id,
+      price: 199,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 10,
+      description: 'Grilled sourdough slices topped with marinated vine tomatoes, basil, and extra-virgin olive oil.',
+      image: wmPhoto('Tomato_and_basil_bruschetta_(4925749658).jpg'),
+      tags: ['antipasti', 'garlic-bread', 'starter'],
+    },
+    {
+      name: 'Wood-Fired Margherita Pizza',
+      cuisine: 'Italian',
+      category: categoryMap['Pizza']._id,
+      price: 279,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
+      preparationTime: 16,
+      description: 'Thin Neapolitan crust with San Marzano tomato sauce, fresh mozzarella, and sweet basil.',
+      image: wmPhoto('Pizza_Margherita_().JPG'),
+      tags: ['pizza', 'cheese', 'bestseller'],
+      ingredients: [{ inventoryItem: invMap['Mozzarella Cheese']._id, quantityUsed: 0.15 }],
+    },
+    {
+      name: 'Smoked Pepperoni Pizza',
+      cuisine: 'Italian',
+      category: categoryMap['Pizza']._id,
+      price: 349,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 18,
+      description: 'Stone-baked pizza loaded with spiced pepperoni slices, melted mozzarella, and oregano.',
+      image: wmPhoto('Pepperoni_pizza_with_basil.jpg'),
+      tags: ['pizza', 'pepperoni'],
+    },
+    {
+      name: 'Creamy Mushroom Alfredo',
+      cuisine: 'Italian',
+      category: categoryMap['Pasta']._id,
+      price: 289,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
+      preparationTime: 16,
+      description: 'Fettuccine ribbons tossed in parmesan garlic cream sauce with sautéed mushrooms.',
+      image: wmPhoto('Fettuccine_Alfredo_originals.jpg'),
+      tags: ['pasta', 'creamy', 'white-sauce'],
+      ingredients: [{ inventoryItem: invMap['Truffle Oil']._id, quantityUsed: 0.02 }],
+    },
+    {
+      name: 'Spicy Penne Arrabbiata',
+      cuisine: 'Italian',
+      category: categoryMap['Pasta']._id,
+      price: 259,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Spicy',
+      preparationTime: 15,
+      description: 'Al dente penne pasta in fiery garlic-chili plum tomato sauce finished with olive oil.',
+      image: wmPhoto('Penne_Arrabbiata.jpg'),
+      tags: ['pasta', 'red-sauce', 'spicy'],
+    },
+    {
+      name: 'Classic Minestrone Soup',
+      cuisine: 'Italian',
+      category: categoryMap['Soups']._id,
+      price: 159,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 12,
+      description: 'Hearty Italian tomato-herb broth simmered with seasonal vegetables, beans, and pasta.',
+      image: wmPhoto('Minestrone_soup_(2).jpg'),
+      tags: ['soup', 'healthy', 'warm'],
+    },
+    {
+      name: 'Mediterranean Greek Salad',
+      cuisine: 'Italian',
+      category: categoryMap['Salads']._id,
+      price: 219,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 10,
+      description: 'Crisp cucumbers, tomatoes, Kalamata olives, and feta cubes dressed in lemon herb vinaigrette.',
+      image: wmPhoto('Greek_Salad.jpg'),
+      tags: ['salad', 'feta', 'healthy'],
     },
     {
       name: 'Classic Espresso Tiramisu',
-      description: 'Mascarpone cream layered over espresso-soaked ladyfingers dusted with cocoa.',
-      price: 269,
-      category: categoryMap['Beverages & Desserts']._id,
-      image: '/uploads/seed/tiramisu.svg',
+      cuisine: 'Italian',
+      category: categoryMap['Desserts']._id,
+      price: 199,
       isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
       preparationTime: 7,
-      tags: ['dessert', 'popular'],
+      description: 'Whipped mascarpone cream layered over espresso-soaked ladyfingers dusted with cocoa.',
+      image: wmPhoto('Classic_Italian_Tiramisu-3_(29989504485).jpg'),
+      tags: ['dessert', 'coffee', 'italian'],
+    },
+
+    // CHINESE
+    {
+      name: 'Crispy Veg Spring Rolls',
+      cuisine: 'Chinese',
+      category: categoryMap['Starters']._id,
+      price: 179,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 12,
+      description: 'Crunchy golden rolls filled with shredded cabbage, carrots, glass noodles, and sweet chili dip.',
+      image: wmPhoto('Spring_Rolls_(3357696061).jpg'),
+      tags: ['crispy', 'starter', 'chinese'],
+    },
+    {
+      name: 'Crispy Gobi Manchurian',
+      cuisine: 'Chinese',
+      category: categoryMap['Starters']._id,
+      price: 199,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'Spicy',
+      preparationTime: 14,
+      description: 'Crispy cauliflower florets tossed in tangy soy-garlic-ginger Indo-Chinese glaze.',
+      image: wmPhoto('Gobi_Manchurian_(Indo-Chinese_dish).jpg'),
+      tags: ['indo-chinese', 'spicy', 'bestseller'],
+    },
+    {
+      name: 'Kung Pao Chicken',
+      cuisine: 'Chinese',
+      category: categoryMap['Main Course']._id,
+      price: 299,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Spicy',
+      preparationTime: 18,
+      description: 'Wok-seared chicken diced with roasted peanuts, bell peppers, and Sichuan chili sauce.',
+      image: wmPhoto('Kung_Pao_Chicken,_Ji_Bai_He,_Paris_001.jpg'),
+      tags: ['wok', 'peanuts', 'spicy'],
+    },
+    {
+      name: 'Wok-Tossed Hakka Noodles',
+      cuisine: 'Chinese',
+      category: categoryMap['Noodles']._id,
+      price: 199,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 14,
+      description: 'Smoky street-style noodles stir-fried with julienned veggies, scallions, and light soy.',
+      image: wmPhoto('Hakka_Noodles.JPG'),
+      tags: ['noodles', 'wok', 'popular'],
+    },
+    {
+      name: 'Burnt Garlic Fried Rice',
+      cuisine: 'Chinese',
+      category: categoryMap['Biryani & Rice']._id,
+      price: 189,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 14,
+      description: 'Fragrant wok-tossed rice infused with crispy golden garlic, sweet corn, and spring onions.',
+      image: wmPhoto('Fried_rice_(Unsplash).jpg'),
+      tags: ['rice', 'garlic', 'wok'],
+    },
+    {
+      name: 'Hot & Sour Veg Soup',
+      cuisine: 'Chinese',
+      category: categoryMap['Soups']._id,
+      price: 139,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Spicy',
+      preparationTime: 10,
+      description: 'Peppery soy-vinegar broth loaded with mushrooms, bamboo shoots, tofu, and scallions.',
+      image: wmPhoto('AmericanChineseHotsourSoup.jpg'),
+      tags: ['soup', 'spicy', 'starter'],
+    },
+
+    // MEXICAN
+    {
+      name: 'Street-Style Fiesta Tacos',
+      cuisine: 'Mexican',
+      category: categoryMap['Starters']._id,
+      price: 249,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 14,
+      description: 'Soft warm corn tortillas filled with grilled spiced meat, cilantro, lime, and salsa.',
+      image: wmPhoto('Tacos_de_Asada.jpg'),
+      tags: ['tacos', 'mexican', 'popular'],
+    },
+    {
+      name: 'Loaded Salsa Cheese Nachos',
+      cuisine: 'Mexican',
+      category: categoryMap['Starters']._id,
+      price: 219,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Medium',
+      preparationTime: 10,
+      description: 'Crisp corn tortilla chips layered with melted cheddar queso, jalapenos, and fresh salsa.',
+      image: wmPhoto('Nachos-cheese.jpg'),
+      tags: ['nachos', 'cheese', 'sharing'],
+    },
+    {
+      name: 'Cheesy Bean Quesadilla',
+      cuisine: 'Mexican',
+      category: categoryMap['Burgers & Sandwiches']._id,
+      price: 229,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 12,
+      description: 'Toasted flour tortilla stuffed with spiced black beans, sweet corn, and molten cheese.',
+      image: wmPhoto('Quesadilla.jpg'),
+      tags: ['quesadilla', 'cheese', 'grill'],
+    },
+    {
+      name: 'Loaded Mexican Burrito',
+      cuisine: 'Mexican',
+      category: categoryMap['Main Course']._id,
+      price: 269,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 15,
+      description: 'Hearty wrapped burrito packed with cilantro rice, seasoned chicken, beans, and sour cream.',
+      image: wmPhoto('Burrito.JPG'),
+      tags: ['burrito', 'filling', 'mexican'],
+    },
+    {
+      name: 'Fresh Avocado Guacamole Salad',
+      cuisine: 'Mexican',
+      category: categoryMap['Salads']._id,
+      price: 229,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 8,
+      description: 'Creamy hand-mashed Hass avocado with tomatoes, red onion, lime, and crisp tortilla strips.',
+      image: wmPhoto('Guacamole_tradicional.jpg'),
+      tags: ['avocado', 'fresh', 'healthy'],
+    },
+
+    // JAPANESE
+    {
+      name: 'Pan-Seared Veg Gyoza',
+      cuisine: 'Japanese',
+      category: categoryMap['Starters']._id,
+      price: 219,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 12,
+      description: 'Crispy-bottom Japanese dumplings filled with cabbage, shiitake, and soy-sesame dip.',
+      image: wmPhoto('Gyoza.jpeg'),
+      tags: ['dumplings', 'gyoza', 'japanese'],
+    },
+    {
+      name: 'Tokyo Shoyu Ramen',
+      cuisine: 'Japanese',
+      category: categoryMap['Noodles']._id,
+      price: 319,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Mild',
+      preparationTime: 18,
+      description: 'Umami soy broth with springy wheat noodles, soft-boiled egg, nori, and scallions.',
+      image: wmPhoto('Ramen,_sopa_de_fideus.jpg'),
+      tags: ['ramen', 'noodles', 'broth'],
+    },
+    {
+      name: 'Signature Maki Sushi Platter',
+      cuisine: 'Japanese',
+      category: categoryMap['Main Course']._id,
+      price: 379,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'None',
+      preparationTime: 16,
+      description: 'Assorted fresh salmon and cucumber maki rolls served with wasabi, pickled ginger, and soy.',
+      image: wmPhoto('Sushi_platter.jpg'),
+      tags: ['sushi', 'maki', 'chef-special'],
+    },
+    {
+      name: 'Traditional Tofu Miso Soup',
+      cuisine: 'Japanese',
+      category: categoryMap['Soups']._id,
+      price: 149,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 8,
+      description: 'Delicate dashi and white miso broth with silky tofu cubes, wakame seaweed, and scallions.',
+      image: wmPhoto('Miso_Soup_001.jpg'),
+      tags: ['miso', 'light', 'soup'],
+    },
+    {
+      name: 'Glazed Teriyaki Chicken Bowl',
+      cuisine: 'Japanese',
+      category: categoryMap['Biryani & Rice']._id,
+      price: 299,
+      isVeg: false,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 16,
+      description: 'Char-grilled chicken glazed in sweet-savory teriyaki sauce over steamed rice and sesame.',
+      image: wmPhoto('Chicken_teriyaki.jpg'),
+      tags: ['teriyaki', 'rice-bowl', 'japanese'],
+    },
+    {
+      name: 'Iced Matcha Green Latte',
+      cuisine: 'Japanese',
+      category: categoryMap['Beverages']._id,
+      price: 149,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 5,
+      description: 'Ceremonial-grade Uji matcha whisked over chilled milk and crystal ice.',
+      image: wmPhoto('Matchalatte.jpg'),
+      tags: ['matcha', 'green-tea', 'cold'],
+    },
+
+    // THAI
+    {
+      name: 'Classic Veg Pad Thai',
+      cuisine: 'Thai',
+      category: categoryMap['Noodles']._id,
+      price: 259,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 15,
+      description: 'Flat rice noodles stir-fried in tangy tamarind glaze with tofu, bean sprouts, and peanuts.',
+      image: wmPhoto('Pad_Thai.JPG'),
+      tags: ['pad-thai', 'noodles', 'bestseller'],
+    },
+    {
+      name: 'Thai Green Curry & Rice',
+      cuisine: 'Thai',
+      category: categoryMap['Main Course']._id,
+      price: 319,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Spicy',
+      preparationTime: 18,
+      description: 'Fragrant coconut milk curry simmered with Thai basil, bamboo shoots, and jasmine rice.',
+      image: wmPhoto('Thai_Green_Curry_with_Rice.jpg'),
+      tags: ['curry', 'coconut', 'thai'],
+    },
+    {
+      name: 'Spicy Tom Yum Soup',
+      cuisine: 'Thai',
+      category: categoryMap['Soups']._id,
+      price: 179,
+      isVeg: false,
+      isPopular: false,
+      spiceLevel: 'Spicy',
+      preparationTime: 12,
+      description: 'Hot and sour lemongrass-kaffir lime broth with prawns, mushrooms, and chili oil.',
+      image: wmPhoto('Tom_yum.jpg'),
+      tags: ['tom-yum', 'lemongrass', 'soup'],
+    },
+    {
+      name: 'Chilled Thai Iced Tea',
+      cuisine: 'Thai',
+      category: categoryMap['Beverages']._id,
+      price: 129,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 5,
+      description: 'Spiced black tea poured over ice and finished with creamy condensed milk.',
+      image: wmPhoto('Thai_iced_tea.jpg'),
+      tags: ['tea', 'iced', 'sweet'],
+    },
+
+    // AMERICAN
+    {
+      name: 'Herb-Crusted Salmon Steak',
+      cuisine: 'American',
+      category: categoryMap['Main Course']._id,
+      price: 379,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Mild',
+      preparationTime: 20,
+      description: 'Pan-seared salmon fillet with lemon butter herb glaze and roasted greens.',
+      image: wmPhoto('Grilled_salmon.jpg'),
+      tags: ['salmon', 'seafood', 'high-protein'],
+      ingredients: [{ inventoryItem: invMap['Atlantic Salmon']._id, quantityUsed: 0.22 }],
+    },
+    {
+      name: 'Peri-Peri Crispy Fries',
+      cuisine: 'American',
+      category: categoryMap['Starters']._id,
+      price: 129,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Medium',
+      preparationTime: 10,
+      description: 'Hand-cut crispy golden potato fries dusted with zesty peri-peri spice blend.',
+      image: wmPhoto('Fries_2.jpg'),
+      tags: ['fries', 'snack', 'crispy'],
+    },
+    {
+      name: 'Double Smash Cheeseburger',
+      cuisine: 'American',
+      category: categoryMap['Burgers & Sandwiches']._id,
+      price: 259,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Mild',
+      preparationTime: 15,
+      description: 'Juicy double-seared patty with melted cheddar, pickles, and house burger sauce in brioche.',
+      image: wmPhoto('Cheeseburger.jpg'),
+      tags: ['burger', 'cheese', 'bestseller'],
+    },
+    {
+      name: 'Toasted Triple Club Sandwich',
+      cuisine: 'American',
+      category: categoryMap['Burgers & Sandwiches']._id,
+      price: 219,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Mild',
+      preparationTime: 12,
+      description: 'Three-tier toasted sandwich stacked with grilled veggies, cheese, crisp lettuce, and herb mayo.',
+      image: wmPhoto('Club-sandwich.jpg'),
+      tags: ['sandwich', 'club', 'cafe'],
+    },
+    {
+      name: 'Classic Caesar Salad',
+      cuisine: 'American',
+      category: categoryMap['Salads']._id,
+      price: 209,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 9,
+      description: 'Crisp romaine hearts tossed in creamy Caesar dressing with garlic croutons and parmesan.',
+      image: wmPhoto('Caesar_salad_(2).jpg'),
+      tags: ['salad', 'caesar', 'fresh'],
     },
     {
       name: 'Molten Choco Lava Cake',
-      description: 'Warm dark chocolate cake with a flowing ganache center and vanilla bean scoop.',
-      price: 249,
-      category: categoryMap['Beverages & Desserts']._id,
-      image: '/uploads/seed/lava-cake.svg',
+      cuisine: 'American',
+      category: categoryMap['Desserts']._id,
+      price: 169,
       isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
       preparationTime: 12,
-      tags: ['dessert', 'chocolate'],
+      description: 'Warm dark chocolate cake baked to order with a flowing molten ganache center.',
+      image: wmPhoto('Coulant_with_chocolate.JPG'),
+      tags: ['chocolate', 'dessert', 'hot'],
+    },
+    {
+      name: 'Walnut Fudge Brownie',
+      cuisine: 'American',
+      category: categoryMap['Desserts']._id,
+      price: 149,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 8,
+      description: 'Rich gooey cocoa brownie studded with toasted walnuts and dark chocolate chunks.',
+      image: wmPhoto('Chocolatebrownie.JPG'),
+      tags: ['brownie', 'dessert', 'chocolate'],
+    },
+    {
+      name: 'Fresh Mint Virgin Mojito',
+      cuisine: 'American',
+      category: categoryMap['Beverages']._id,
+      price: 119,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'None',
+      preparationTime: 5,
+      description: 'Crushed garden mint muddled with fresh lime juice, cane sugar, and sparkling soda.',
+      image: wmPhoto('MojitoReydelmojito.jpg'),
+      tags: ['mocktail', 'mint', 'refreshing'],
+    },
+    {
+      name: 'Artisan Cold Brew Coffee',
+      cuisine: 'American',
+      category: categoryMap['Beverages']._id,
+      price: 139,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'None',
+      preparationTime: 5,
+      description: 'Slow-steeped 18-hour single-origin Arabica cold brew served crisp over ice.',
+      image: wmPhoto('Toddy_coffee_system.jpg'),
+      tags: ['coffee', 'cold-brew', 'caffeine'],
+      ingredients: [{ inventoryItem: invMap['Arabica Coffee Beans']._id, quantityUsed: 0.04 }],
+    },
+
+    // KOREAN
+    {
+      name: 'Spicy Gochujang Tteokbokki',
+      cuisine: 'Korean',
+      category: categoryMap['Starters']._id,
+      price: 239,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'Spicy',
+      preparationTime: 14,
+      description: 'Chewy Korean rice cakes simmered in sweet-and-fiery gochujang chili glaze with sesame.',
+      image: wmPhoto('Tteokbokki.JPG'),
+      tags: ['korean', 'street-food', 'spicy'],
+    },
+    {
+      name: 'Crispy Yangnyeom Korean Chicken',
+      cuisine: 'Korean',
+      category: categoryMap['Main Course']._id,
+      price: 319,
+      isVeg: false,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 18,
+      description: 'Double-fried crunchy chicken glazed in sticky garlic-gochujang honey sauce.',
+      image: wmPhoto('Yangnyeom_Chicken_Korean_fried_chicken.jpg'),
+      tags: ['korean-fried-chicken', 'crispy', 'bestseller'],
+    },
+    {
+      name: 'Sizzling Veg Bibimbap Bowl',
+      cuisine: 'Korean',
+      category: categoryMap['Biryani & Rice']._id,
+      price: 279,
+      isVeg: true,
+      isPopular: true,
+      spiceLevel: 'Medium',
+      preparationTime: 16,
+      description: 'Warm rice topped with seasoned spinach, carrots, mushrooms, sunny egg, and gochujang.',
+      image: wmPhoto('Bibimbap_(2).jpg'),
+      tags: ['bibimbap', 'rice-bowl', 'korean'],
+    },
+    {
+      name: 'Kimchi Fried Rice',
+      cuisine: 'Korean',
+      category: categoryMap['Biryani & Rice']._id,
+      price: 249,
+      isVeg: true,
+      isPopular: false,
+      spiceLevel: 'Spicy',
+      preparationTime: 14,
+      description: 'Savory wok-fried rice tossed with aged kimchi, toasted sesame oil, and nori strips.',
+      image: wmPhoto('Korean_Kimchi_fried_rice.jpg'),
+      tags: ['kimchi', 'fried-rice', 'korean'],
     },
   ];
+
+  // Safely insert new dishes, and upgrade legacy Milestone-1 placeholder items without deleting user items
+  const legacyNamesMap = {
+    'Truffle Tomato Bruschetta': 'Tomato Basil Bruschetta',
+    'Wild Mushroom Truffle Alfredo': 'Creamy Mushroom Alfredo',
+    'Smoked Espresso Cold Brew': 'Artisan Cold Brew Coffee',
+  };
+
+  for (const [oldName, newName] of Object.entries(legacyNamesMap)) {
+    const oldItem = await MenuItem.findOne({ name: oldName });
+    const newExists = await MenuItem.findOne({ name: newName });
+    if (oldItem && !newExists) {
+      oldItem.name = newName;
+      await oldItem.save();
+    }
+  }
+
+  // Also retire old merged categories if no longer used
+  for (const mergedCatName of ['Wood-Fired & Pasta', 'Beverages & Desserts']) {
+    const mergedCat = await Category.findOne({ name: mergedCatName });
+    if (mergedCat) {
+      mergedCat.isActive = false;
+      await mergedCat.save();
+    }
+  }
 
   const menuMap = {};
   for (const item of menuData) {
     let existing = await MenuItem.findOne({ name: item.name });
     if (!existing) {
       existing = await MenuItem.create(item);
-      console.log(`[Seed] Created menu item: ${item.name}`);
+      console.log(`[Seed] Created menu item: ${item.name} (${item.cuisine} · ₹${item.price})`);
+    } else {
+      // Upgrade existing seeded item if it still points to old local SVG placeholder or lacks cuisine
+      const needsPhotoUpgrade = !existing.image || existing.image.startsWith('/uploads/seed/');
+      if (needsPhotoUpgrade || !existing.cuisine) {
+        existing.cuisine = item.cuisine;
+        existing.category = item.category;
+        existing.price = item.price;
+        existing.description = item.description;
+        existing.isPopular = item.isPopular;
+        existing.spiceLevel = item.spiceLevel;
+        if (needsPhotoUpgrade) {
+          existing.image = item.image;
+        }
+        await existing.save();
+        console.log(`[Seed] Upgraded seeded item: ${item.name}`);
+      }
     }
     menuMap[item.name] = existing;
   }
@@ -338,7 +974,15 @@ const runSeed = async () => {
       items: sampleItems,
       orderType: 'dine-in',
       status: 'completed',
-      totalAmount: subtotal,
+      subtotal,
+      taxRate: 5,
+      taxAmount: Math.round(subtotal * 0.05 * 100) / 100,
+      serviceChargeRate: 5,
+      serviceChargeAmount: Math.round(subtotal * 0.05 * 100) / 100,
+      discountAmount: 0,
+      totalAmount: Math.round(subtotal * 1.1 * 100) / 100,
+      paymentMethod: 'upi',
+      paymentStatus: 'paid',
       notes: 'Seeded historical order',
     });
 

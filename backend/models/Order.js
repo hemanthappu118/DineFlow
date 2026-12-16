@@ -30,6 +30,16 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const deliveryAddressSchema = new mongoose.Schema(
+  {
+    fullAddress: { type: String, trim: true, default: '' },
+    city: { type: String, trim: true, default: '' },
+    pincode: { type: String, trim: true, default: '' },
+    landmark: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: {
@@ -78,8 +88,12 @@ const orderSchema = new mongoose.Schema(
     },
     orderType: {
       type: String,
-      enum: ['dine-in', 'takeaway'],
+      enum: ['dine-in', 'delivery', 'takeaway'],
       default: 'dine-in',
+    },
+    deliveryAddress: {
+      type: deliveryAddressSchema,
+      default: () => ({}),
     },
     status: {
       type: String,
@@ -87,10 +101,62 @@ const orderSchema = new mongoose.Schema(
       default: 'pending',
       index: true,
     },
+    subtotal: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    taxRate: {
+      type: Number,
+      default: 5,
+      min: 0,
+    },
+    taxAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    serviceChargeRate: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    serviceChargeAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    deliveryFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    discountCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    discountAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     totalAmount: {
       type: Number,
       required: true,
       min: 0,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ['cod', 'pay-at-counter', 'cash', 'card', 'upi'],
+      default: 'pay-at-counter',
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['unpaid', 'paid'],
+      default: 'unpaid',
+      index: true,
     },
     notes: {
       type: String,
