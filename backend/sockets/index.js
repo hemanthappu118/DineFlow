@@ -2,6 +2,7 @@ const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const User = require('../models/User');
+const { isAllowedOrigin } = require('../utils/networkHelper');
 
 let ioInstance = null;
 
@@ -13,7 +14,12 @@ let ioInstance = null;
 const initSocket = (httpServer) => {
   ioInstance = new Server(httpServer, {
     cors: {
-      origin: config.clientUrl,
+      origin: (origin, callback) => {
+        if (isAllowedOrigin(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('Socket origin not allowed by CORS'));
+      },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       credentials: true,
     },

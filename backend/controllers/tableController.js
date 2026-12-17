@@ -4,6 +4,7 @@ const {
   generateTableQrDataUrl,
   generateReservationQrDataUrl,
 } = require('../utils/qrHelper');
+const { resolveQrBaseUrl, getLanClientUrl } = require('../utils/networkHelper');
 const { emitSocketEvent } = require('../sockets');
 
 /**
@@ -12,7 +13,7 @@ const { emitSocketEvent } = require('../sockets');
  */
 const getReservationQr = async (req, res, next) => {
   try {
-    const qrData = await generateReservationQrDataUrl();
+    const qrData = await generateReservationQrDataUrl(req.query.baseUrl);
     res.json({ success: true, ...qrData });
   } catch (error) {
     next(error);
@@ -196,6 +197,40 @@ const regenerateTableQr = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/tables/sync-qr-urls
+ * Admin refreshes all table QR PNGs so they encode the active LAN or public frontend URL
+ * while preserving each table's unique qrIdentifier.
+ */
+const syncAllQrUrls = async (req, res, next) => {
+  try {
+    const targetBaseUrl = resolveQrBaseUrl(req.body?.baseUrl);
+    const tables = await Table.find().sort({ tableNumber: 1 });
+
+    for (const table of tables) {
+      const { qrCodeDataUrl } = await generateTableQrDataUrl(table.qrIdentifier, targetBaseUrl);
+      table.qrCodeDataUrl = qrCodeDataUrl;
+      await table.save();
+    }
+
+    const populated = await Table.find()
+      .populate('assignedWaiter', 'name email')
+      .populate('currentOrder', 'orderNumber status totalAmount')
+      .sort({ tableNumber: 1 });
+
+    res.json({
+      success: true,
+      message: `Synced ${populated.length} table QR codes to ${targetBaseUrl}.`,
+      qrBaseUrl: targetBaseUrl,
+      lanUrl: getLanClientUrl(),
+      updatedCount: populated.length,
+      tables: populated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const deleteTable = async (req, res, next) => {
   try {
     const table = await Table.findById(req.params.id);
@@ -223,5 +258,6 @@ module.exports = {
   updateTable,
   updateTableStatus,
   regenerateTableQr,
+  syncAllQrUrls,
   deleteTable,
 };

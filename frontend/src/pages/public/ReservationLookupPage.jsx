@@ -101,7 +101,7 @@ export default function ReservationLookupPage() {
           <div className="grid-2" style={{ gap: '0.85rem', fontSize: '0.92rem', marginBottom: '1.25rem' }}>
             <div><strong>Guest:</strong> {reservation.customerName}</div>
             <div><strong>Party Size:</strong> {reservation.partySize} Guests</div>
-            <div><strong>Table:</strong> {reservation.table?.tableNumber} ({reservation.table?.location})</div>
+            <div><strong>Table:</strong> {reservation.table?.tableNumber ? `${reservation.table.tableNumber} (${reservation.table.location || 'Main'})` : 'Assigned on arrival'}</div>
             <div><strong>Date &amp; Time:</strong> {reservation.reservationDate} · {reservation.timeSlot}</div>
           </div>
 

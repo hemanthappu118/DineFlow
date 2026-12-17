@@ -64,14 +64,17 @@ Copy the example environment files before running:
   JWT_SECRET=replace_with_a_strong_jwt_secret_key
   JWT_EXPIRES_IN=7d
   CLIENT_URL=http://localhost:5173
+  QR_BASE_URL=auto
   DEFAULT_TAX_RATE=5
   DEFAULT_SERVICE_CHARGE_RATE=5
   ```
 - **Frontend** (`DineFlow/frontend/.env.example` → `frontend/.env`):
   ```env
-  VITE_API_URL=http://localhost:5000/api
-  VITE_SOCKET_URL=http://localhost:5000
+  VITE_API_URL=/api
+  VITE_SOCKET_URL=
   ```
+
+> **LAN Mobile & Production URL Support:** Setting `QR_BASE_URL=auto` automatically encodes the host machine's active LAN IPv4 address (for example `http://<LAN-IP>:5173`) into generated Table and Reservation QR codes so phones on the same Wi-Fi network can scan and open them cleanly via Vite's `/api`, `/uploads`, and `/socket.io` proxies. Set `QR_BASE_URL=https://your-domain.com` and `CORS_ORIGINS` for production deployments.
 
 ---
 
@@ -111,14 +114,14 @@ Open **http://localhost:5173** in your browser.
 
 Created safely by `npm run seed` (with bcrypt-hashed passwords; never used in production):
 
-| Role | Email | Default Dev Password | Portal URL |
+| Role | Seeded Account Email | Password Source | Portal URL |
 | :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@dineflow.com` | `Demo@1234` | `/admin` |
-| **Waiter** | `waiter@dineflow.com` | `Demo@1234` | `/waiter` |
-| **Kitchen Staff** | `kitchen@dineflow.com` | `Demo@1234` | `/kitchen` |
-| **Customer** | `customer@dineflow.com` | `Demo@1234` | `/customer` |
+| **Administrator** | `admin@dineflow.com` | Set `DEMO_PASSWORD` before `npm run seed` | `/admin` |
+| **Waiter** | `waiter@dineflow.com` | Set `DEMO_PASSWORD` before `npm run seed` | `/waiter` |
+| **Kitchen Staff** | `kitchen@dineflow.com` | Set `DEMO_PASSWORD` before `npm run seed` | `/kitchen` |
+| **Customer** | `customer@dineflow.com` | Set `DEMO_PASSWORD` before `npm run seed` | `/customer` |
 
-*(Override the seeded password by setting `DEMO_PASSWORD` before running `npm run seed`.)*
+*(Inspect or configure `DEMO_PASSWORD` in your local `backend/.env` or shell environment before running `npm run seed`; never commit real credentials or secrets to documentation.)*
 
 ---
 

@@ -66,6 +66,7 @@ export default function QrScannerPage() {
 
   const scannerRef = useRef(null);
   const fileInputRef = useRef(null);
+  const isProcessingRef = useRef(false);
 
   const [cameraState, setCameraState] = useState('idle'); // idle | starting | active | error
   const [cameraError, setCameraError] = useState('');
@@ -92,7 +93,8 @@ export default function QrScannerPage() {
 
   const handleDecodedQr = useCallback(
     async (decodedText) => {
-      if (validating) return;
+      if (isProcessingRef.current) return;
+      isProcessingRef.current = true;
       setValidating(true);
       setScanError('');
 
@@ -102,6 +104,7 @@ export default function QrScannerPage() {
         setScanResult({ type: 'reservation' });
         showToast('Reservation QR verified! Ready to book your table.', 'success');
         setValidating(false);
+        isProcessingRef.current = false;
         return;
       }
 
@@ -119,17 +122,20 @@ export default function QrScannerPage() {
           );
         } finally {
           setValidating(false);
+          isProcessingRef.current = false;
         }
         return;
       }
 
       setScanError('Invalid QR code format. Please position an official DineFlow QR code inside the frame.');
       setValidating(false);
+      isProcessingRef.current = false;
     },
-    [setTableContext, showToast, stopCamera, validating]
+    [setTableContext, showToast, stopCamera]
   );
 
   const startCamera = useCallback(async () => {
+    isProcessingRef.current = false;
     setCameraError('');
     setScanError('');
     setScanResult(null);
@@ -204,6 +210,7 @@ export default function QrScannerPage() {
       await handleDecodedQr(decodedText);
     } catch {
       setScanError('Could not detect a valid QR code inside the selected image file.');
+      isProcessingRef.current = false;
       setValidating(false);
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';

@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const config = require('./config/env');
 const connectDB = require('./config/db');
 const { initSocket } = require('./sockets');
+const { isAllowedOrigin } = require('./utils/networkHelper');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -15,10 +16,15 @@ const server = http.createServer(app);
 // Initialize Socket.IO with the HTTP server
 initSocket(server);
 
-// Middleware: Enable CORS for the configured React frontend
+// Middleware: Enable CORS for configured frontend, LAN dev devices, or production origins
 app.use(
   cors({
-    origin: config.clientUrl,
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
     credentials: true,
   })
 );

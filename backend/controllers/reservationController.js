@@ -150,6 +150,7 @@ const cancelReservation = async (req, res, next) => {
 
     reservation.status = 'cancelled';
     await reservation.save();
+    await reservation.populate('table', 'tableNumber capacity location status');
 
     res.json({
       success: true,

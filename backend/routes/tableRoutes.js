@@ -8,6 +8,7 @@ const {
   updateTable,
   updateTableStatus,
   regenerateTableQr,
+  syncAllQrUrls,
   deleteTable,
 } = require('../controllers/tableController');
 const { protect, authorize } = require('../middleware/auth');
@@ -35,6 +36,7 @@ router.patch(
 );
 
 // Admin-only Table & QR management
+router.post('/sync-qr-urls', protect, authorize('admin'), syncAllQrUrls);
 router.post(
   '/',
   protect,

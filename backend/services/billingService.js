@@ -180,25 +180,17 @@ const recordPaymentForBill = async (
 
   const updatedOrder = await Order.findByIdAndUpdate(bill.order, orderUpdate, { new: true });
 
-  // Free the table if closing session and no other active unpaid orders exist on this table
+  // Free the table when closing dining session (honors Waiter/Admin explicit closeTable choice)
   if (closeTable && bill.table) {
-    const otherActiveOrders = await Order.countDocuments({
-      table: bill.table,
-      _id: { $ne: bill.order },
-      status: { $nin: ['completed', 'cancelled'] },
-    });
-
-    if (otherActiveOrders === 0) {
-      const updatedTable = await Table.findByIdAndUpdate(
-        bill.table,
-        { status: 'available', currentOrder: null },
-        { new: true }
-      );
-      if (updatedTable) {
-        emitSocketEvent(['role:waiter', 'role:admin', `table:${updatedTable._id}`], 'table:updated', {
-          table: updatedTable,
-        });
-      }
+    const updatedTable = await Table.findByIdAndUpdate(
+      bill.table,
+      { status: 'available', currentOrder: null },
+      { new: true }
+    );
+    if (updatedTable) {
+      emitSocketEvent(['role:waiter', 'role:admin', `table:${updatedTable._id}`], 'table:updated', {
+        table: updatedTable,
+      });
     }
   }
 

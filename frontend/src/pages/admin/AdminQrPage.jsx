@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, RefreshCw, ExternalLink, Copy, CalendarCheck } from 'lucide-react';
+import { Download, RefreshCw, ExternalLink, Copy, CalendarCheck, Printer, X, Globe } from 'lucide-react';
 import { tableService } from '../../services/tableService';
 import { useToast } from '../../hooks/useToast';
 import Loader from '../../components/Loader';
@@ -9,13 +9,17 @@ export default function AdminQrPage() {
   const [tables, setTables] = useState([]);
   const [reservationQr, setReservationQr] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [syncingUrls, setSyncingUrls] = useState(false);
+  const [customBaseUrl, setCustomBaseUrl] = useState('');
+  const [printItem, setPrintItem] = useState(null);
   const { showToast } = useToast();
 
-  const loadQrData = () => {
-    Promise.all([tableService.getTables(), tableService.getReservationQr()])
+  const loadQrData = (baseUrl = '') => {
+    Promise.all([tableService.getTables(), tableService.getReservationQr(baseUrl)])
       .then(([tRes, rRes]) => {
         setTables(tRes.tables || []);
         setReservationQr(rRes);
+        setCustomBaseUrl((prev) => prev || rRes?.qrBaseUrl || window.location.origin);
       })
       .finally(() => setLoading(false));
   };
@@ -23,6 +27,25 @@ export default function AdminQrPage() {
   useEffect(() => {
     loadQrData();
   }, []);
+
+  const handleSyncAllQrUrls = async () => {
+    setSyncingUrls(true);
+    try {
+      const target = customBaseUrl.trim();
+      const [syncRes, resQr] = await Promise.all([
+        tableService.syncQrUrls(target),
+        tableService.getReservationQr(target),
+      ]);
+      setTables(syncRes.tables || []);
+      setReservationQr(resQr);
+      if (syncRes.qrBaseUrl) setCustomBaseUrl(syncRes.qrBaseUrl);
+      showToast(syncRes.message || 'All QR URLs synced cleanly.', 'success');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to sync QR URLs.', 'error');
+    } finally {
+      setSyncingUrls(false);
+    }
+  };
 
   const handleRegenerate = async (tableId) => {
     try {
@@ -54,6 +77,64 @@ export default function AdminQrPage() {
           Open Camera QR Scanner
         </Link>
       </div>
+
+      {/* QR URL & LAN Network Configuration */}
+      {reservationQr && (
+        <div
+          className="card"
+          style={{
+            marginBottom: '1.25rem',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.85rem',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div style={{ flex: '1 1 280px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.25rem' }}>
+              <Globe size={16} style={{ color: 'var(--accent)' }} />
+              <strong>QR Target Host URL</strong>
+              {reservationQr.lanUrl && (
+                <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>
+                  LAN: {reservationQr.lanUrl}
+                </span>
+              )}
+            </div>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              Use LAN IP for mobile QR scanning on Wi-Fi, or your public domain in production.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 320px' }}>
+            <input
+              type="url"
+              className="form-control"
+              style={{ flex: 1, minWidth: '210px' }}
+              value={customBaseUrl}
+              onChange={(e) => setCustomBaseUrl(e.target.value)}
+              placeholder="http://192.168.x.x:5173 or https://..."
+              aria-label="QR Target Base URL"
+            />
+            {reservationQr.lanUrl && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setCustomBaseUrl(reservationQr.lanUrl)}
+              >
+                Use LAN IP
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={syncingUrls}
+              onClick={handleSyncAllQrUrls}
+            >
+              <RefreshCw size={14} /> {syncingUrls ? 'Syncing...' : 'Sync Table QRs'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Dedicated Reservation QR Code */}
       {reservationQr && (
@@ -99,6 +180,20 @@ export default function AdminQrPage() {
               >
                 <Download size={14} /> Download Reservation QR
               </a>
+              <button
+                className="btn btn-outline btn-sm"
+                onClick={() =>
+                  setPrintItem({
+                    title: 'DineFlow Table Reservation',
+                    subtitle: 'Scan to reserve a table & view live slot availability',
+                    qrCodeDataUrl: reservationQr.qrCodeDataUrl,
+                    qrIdentifier: reservationQr.qrIdentifier,
+                    url: reservationQr.reservationUrl,
+                  })
+                }
+              >
+                <Printer size={14} /> Print QR
+              </button>
               <Link to="/reserve?source=qr" className="btn btn-outline btn-sm">
                 <ExternalLink size={14} /> Test Reservation Flow
               </Link>
@@ -155,13 +250,30 @@ export default function AdminQrPage() {
               >
                 <Download size={14} /> PNG
               </a>
+              <button
+                className="btn btn-outline btn-sm"
+                onClick={() =>
+                  setPrintItem({
+                    title: `Table ${table.tableNumber}`,
+                    subtitle: `${table.location || 'Main Dining'} · ${table.capacity} Seats · Scan to view digital menu & order`,
+                    qrCodeDataUrl: table.qrCodeDataUrl,
+                    qrIdentifier: table.qrIdentifier,
+                    url: `${reservationQr?.qrBaseUrl || window.location.origin}/scan/${table.qrIdentifier}`,
+                  })
+                }
+              >
+                <Printer size={14} /> Print
+              </button>
               <Link to={`/scan/${table.qrIdentifier}`} className="btn btn-outline btn-sm">
                 <ExternalLink size={14} /> Test Scan
               </Link>
               <button
                 className="btn btn-outline btn-sm"
                 onClick={() =>
-                  copyUrl(`${window.location.origin}/scan/${table.qrIdentifier}`, table.tableNumber)
+                  copyUrl(
+                    `${reservationQr?.qrBaseUrl || window.location.origin}/scan/${table.qrIdentifier}`,
+                    table.tableNumber
+                  )
                 }
               >
                 <Copy size={14} /> Link
@@ -173,6 +285,93 @@ export default function AdminQrPage() {
           </div>
         ))}
       </div>
+
+      {/* Printable QR Card Modal */}
+      {printItem && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(6, 10, 22, 0.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1.5rem',
+            zIndex: 1000,
+          }}
+          onClick={() => setPrintItem(null)}
+        >
+          <div
+            className="printable-receipt card"
+            style={{
+              maxWidth: '420px',
+              width: '100%',
+              background: '#ffffff',
+              color: '#111827',
+              textAlign: 'center',
+              padding: '2rem 1.5rem',
+              borderRadius: '16px',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p
+              style={{
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                color: '#d97706',
+                marginBottom: '0.35rem',
+              }}
+            >
+              DineFlow Smart Restaurant
+            </p>
+            <h2 style={{ color: '#0f172a', marginBottom: '0.35rem' }}>{printItem.title}</h2>
+            <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+              {printItem.subtitle}
+            </p>
+            <div
+              style={{
+                padding: '0.85rem',
+                border: '2px solid #e2e8f0',
+                borderRadius: '14px',
+                display: 'inline-block',
+                marginBottom: '1rem',
+              }}
+            >
+              <img
+                src={printItem.qrCodeDataUrl}
+                alt={`Printable QR for ${printItem.title}`}
+                style={{ width: '230px', height: '230px' }}
+              />
+            </div>
+            <div style={{ fontSize: '0.82rem', color: '#475569', wordBreak: 'break-all' }}>
+              <strong>Code:</strong> {printItem.qrIdentifier}
+            </div>
+
+            <div
+              className="no-print"
+              style={{
+                display: 'flex',
+                gap: '0.6rem',
+                justifyContent: 'center',
+                marginTop: '1.4rem',
+              }}
+            >
+              <button className="btn btn-primary" onClick={() => window.print()}>
+                <Printer size={16} /> Print QR Card
+              </button>
+              <button
+                className="btn btn-outline"
+                style={{ color: '#111827', borderColor: '#cbd5e1' }}
+                onClick={() => setPrintItem(null)}
+              >
+                <X size={16} /> Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

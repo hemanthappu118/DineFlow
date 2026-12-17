@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuthContext } from './AuthContext';
+import { resolveSocketUrl } from '../utils/networkConfig';
 
 const SocketContext = createContext(null);
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const SOCKET_URL = resolveSocketUrl();
 
 export function SocketProvider({ children }) {
   const { token } = useAuthContext();
