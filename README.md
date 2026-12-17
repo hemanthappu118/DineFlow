@@ -141,11 +141,35 @@ Created safely by `npm run seed` (with bcrypt-hashed passwords; never used in pr
 - **Kitchen:** `/kitchen` (KOT Display & Status Progression)
 - **Admin:** `/admin`, `/admin/menu`, `/admin/categories`, `/admin/tables`, `/admin/qr`, `/admin/reservations`, `/admin/staff`, `/admin/inventory`, `/admin/orders`, `/admin/reports`
 
-## QR Code Camera Scanning & HTTPS / LAN Configuration
-- Camera-based QR scanning (`/scan`) uses `html5-qrcode` with serialized start/stop lifecycle guards (React 19 StrictMode safe), rear-camera preference, multi-camera selector, duplicate-scan cooldown, and error classification for permission denial, busy camera, and unsupported contexts.
-- Modern mobile and desktop browsers require **HTTPS** (or `http://localhost`) for `navigator.mediaDevices.getUserMedia`.
-  - **Over plain HTTP LAN (`http://<LAN-IP>:5173`):** Phones can scan printed table QRs directly using their native Camera app (which opens `/scan/<qrIdentifier>`), or use **Scan QR Image File** / **Manual QR Code Fallback** on `/scan`.
-  - **Optional HTTPS LAN Dev Mode:** Generate local certificates (e.g. with `mkcert`) into `frontend/certs/key.pem` & `cert.pem`, set `VITE_HTTPS=true` in `frontend/.env`, and set `FRONTEND_HTTPS=true` in `backend/.env` so mobile browser cameras work directly over LAN HTTPS.
+## QR Code Architecture, Camera Scanning & HTTPS LAN Setup
+- **Three Distinct QR Flows:**
+  1. **Permanent Table Ordering QRs (`TBL-...`)** → `/scan/:qrIdentifier` → validates table on backend and activates dine-in ordering for that table.
+  2. **Entrance Reservation QR (`DINEFLOW-RESERVE`)** → `/reserve?source=qr` → guides walk-in/entrance guests directly to slot availability and booking.
+  3. **Booking Check-In QRs (`RES-...`)** → `/reservation-lookup?code=RES-...` → uniquely identifies a reservation (phone/email masked for unauthenticated callers; never exposes other customers' orders).
+- **Camera Scanner (`/scan`):** Uses `html5-qrcode` with serialized start/stop lifecycle guards, rear-camera priority, multi-camera selector, permission-denial/busy-camera error banners, duplicate-scan cooldown, QR PNG file upload fallback, and manual entry.
+- **HTTPS Mobile LAN Testing:**
+  - Generate TLS certificates using `mkcert` for `localhost 127.0.0.1 ::1 <YOUR-LAN-IP>` into `frontend/certs/cert.pem` and `key.pem` (gitignored).
+  - Run HTTPS alongside HTTP:
+    ```powershell
+    cd "h:\clg programs\java\DineFlow\frontend"
+    $env:VITE_HTTPS="true"; $env:VITE_PORT="5174"; npx vite --host
+    ```
+  - **Dynamic LAN IP Note:** Router DHCP can change your PC's Wi-Fi IPv4 address (e.g. from `192.168.1.6` to a new IP) after reconnecting. If your LAN IP changes, check `ipconfig` (or `/admin/qr`), re-run `mkcert` including the new IPv4 address, update `frontend/certs/`, and click **"Sync Table QRs"** on `/admin/qr`.
+
+---
+
+## Billing, Split Invoices & Payment Integration
+
+- **Server-Computed Billing:** Item subtotals, discounts (`percentage`, `fixed`, promo codes), GST, service charges, delivery fees, and **Split Billing** (`splitCount` 1–24 ways, `perPersonAmount`) are calculated and validated on the backend, with duplicate payment prevention and Customer **"Request Bill"** alerts via Socket.IO.
+- **Test Mode vs Real Gateway Integration:** Payment recording currently runs in clearly labelled **Academic Test Mode** (`isSimulated: true`). Never store raw card numbers. To enable real transactions (e.g., Razorpay):
+  1. Add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (plus `RAZORPAY_WEBHOOK_SECRET`) to `backend/.env` and `VITE_RAZORPAY_KEY_ID` to `frontend/.env`.
+  2. Create a server-side order via the Razorpay Orders API (`razorpay.orders.create`) and verify the HMAC-SHA256 `razorpay_signature` on the backend before calling `recordPaymentForBill`.
+
+---
+
+## Security & Privacy Highlights
+
+- `bcryptjs` password hashing, signed JWT auth with RBAC (`customer`, `waiter`, `kitchen`, `admin`), NoSQL operator sanitization (`sanitizeMongoInput`), security HTTP headers (`securityHeaders`), per-IP sliding-window API & auth rate limiting (`429`), stack trace suppression in JSON responses, and PII masking (phone/address redaction) on public lookup/tracking endpoints.
 
 ---
 
@@ -156,13 +180,15 @@ With MongoDB running and both servers up:
 cd "h:\clg programs\java\DineFlow\backend"
 node tests/integrationTest.js
 node tests/e2eSocketTest.mjs
+node tests/securityAndWorkflowTest.mjs
 ```
 
-See [TESTING_REPORT.md](docs/TESTING_REPORT.md) for verified test suites and known limitations.
+See [TESTING_REPORT.md](docs/TESTING_REPORT.md) for executed tests, browser checks, and manual verification status.
 
 ---
 
-## Known Limitations & External Configuration Notes
+## Production Deployment Checklist
 
-- **Simulated Payments**: Online UPI/Card checkout and Waiter payment collection run in **Academic Test Mode** (`isSimulated: true`) with an explicit test verification modal. To accept real payments in production, integrate a payment gateway SDK (e.g., Razorpay or Stripe) and set `PAYMENT_GATEWAY_KEY` / webhook secret in `backend/.env`.
-- **Dish Imagery & Fallback**: Seeded dishes use locally cached `/uploads/dishes/*.jpg` assets (with `onError` fallback to `/uploads/seed/fallback.svg`); admin-uploaded dish photos save to `backend/uploads/`.
+1. Set `NODE_ENV=production`, a strong random `JWT_SECRET`, production `MONGODB_URI` (MongoDB Atlas), `CLIENT_URL`, `QR_BASE_URL=https://yourdomain.com`, and `CORS_ORIGINS` in `backend/.env`.
+2. Set `VITE_API_URL` and `VITE_SOCKET_URL` to your production HTTPS API domain, then build the frontend (`npm run build` in `frontend/`).
+3. Serve frontend & backend behind HTTPS (required for browser `getUserMedia` camera scanning on mobile devices).

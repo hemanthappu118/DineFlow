@@ -27,15 +27,22 @@ export default function WaiterOrdersPage() {
 
   useEffect(() => {
     if (!socket) return;
+    const handleBillRequested = (payload) => {
+      showToast(payload?.message || 'Customer requested a bill!', 'warning', 7000);
+      loadOrders();
+    };
+
     socket.on('order:new', loadOrders);
     socket.on('order:statusUpdated', loadOrders);
     socket.on('order:ready', loadOrders);
+    socket.on('bill:requested', handleBillRequested);
     socket.on('bill:paid', loadOrders);
 
     return () => {
       socket.off('order:new', loadOrders);
       socket.off('order:statusUpdated', loadOrders);
       socket.off('order:ready', loadOrders);
+      socket.off('bill:requested', handleBillRequested);
       socket.off('bill:paid', loadOrders);
     };
   }, [socket, loadOrders]);
@@ -115,7 +122,14 @@ export default function WaiterOrdersPage() {
                   <div>₹{Number(order.totalAmount).toFixed(2)}</div>
                   <StatusBadge status={order.paymentStatus || 'unpaid'} />
                 </td>
-                <td><StatusBadge status={order.status} /></td>
+                <td>
+                  <StatusBadge status={order.status} />
+                  {order.billRequested && order.paymentStatus !== 'paid' && (
+                    <div style={{ marginTop: '0.25rem' }}>
+                      <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>Bill Requested</span>
+                    </div>
+                  )}
+                </td>
                 <td>
                   <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                     {order.status === 'ready' && (

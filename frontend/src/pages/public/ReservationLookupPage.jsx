@@ -103,7 +103,33 @@ export default function ReservationLookupPage() {
             <div><strong>Party Size:</strong> {reservation.partySize} Guests</div>
             <div><strong>Table:</strong> {reservation.table?.tableNumber ? `${reservation.table.tableNumber} (${reservation.table.location || 'Main'})` : 'Assigned on arrival'}</div>
             <div><strong>Date &amp; Time:</strong> {reservation.reservationDate} · {reservation.timeSlot}</div>
+            <div><strong>Contact:</strong> {reservation.customerPhone || 'Verified'}</div>
           </div>
+
+          {reservation.bookingQrDataUrl && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', padding: '0.85rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)', marginBottom: '1.1rem' }}>
+              <div style={{ background: '#ffffff', padding: '0.45rem', borderRadius: '8px' }}>
+                <img
+                  src={reservation.bookingQrDataUrl}
+                  alt={`Booking QR for ${reservation.reservationCode}`}
+                  style={{ width: '96px', height: '96px' }}
+                />
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Booking Check-In Pass</div>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                  Unique to reservation {reservation.reservationCode} (separate from physical table ordering QRs).
+                </p>
+                <a
+                  href={reservation.bookingQrDataUrl}
+                  download={`DineFlow-Booking-${reservation.reservationCode}.png`}
+                  className="btn btn-outline btn-sm"
+                >
+                  Download QR
+                </a>
+              </div>
+            </div>
+          )}
 
           {reservation.specialRequests && (
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>

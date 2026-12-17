@@ -86,6 +86,12 @@ export default function PrintableBill({ bill, payment = null, onClose }) {
             <span>Final Payable</span>
             <span>₹{Number(bill.finalAmount).toFixed(2)}</span>
           </div>
+          {Number(bill.splitCount) > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: '#38bdf8', paddingTop: '0.2rem' }}>
+              <span>Split ({bill.splitCount} guests)</span>
+              <span>₹{Number(bill.perPersonAmount || bill.finalAmount / bill.splitCount).toFixed(2)} / guest</span>
+            </div>
+          )}
         </div>
 
         {payment && (

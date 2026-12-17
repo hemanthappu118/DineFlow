@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Search, RefreshCw, Receipt, MapPin } from 'lucide-react';
+import { Search, RefreshCw, Receipt, MapPin, BellRing } from 'lucide-react';
 import { orderService } from '../../services/orderService';
 import { useSocket } from '../../hooks/useSocket';
+import { useToast } from '../../hooks/useToast';
 import OrderStatusStepper from '../../components/OrderStatusStepper';
 import StatusBadge from '../../components/StatusBadge';
 import PrintableBill from '../../components/PrintableBill';
@@ -17,8 +18,10 @@ export default function OrderTrackingPublicPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showBill, setShowBill] = useState(false);
+  const [requestingBill, setRequestingBill] = useState(false);
 
   const { socket, joinOrderRoom } = useSocket();
+  const { showToast } = useToast();
 
   const fetchOrder = useCallback(async (num) => {
     if (!num || !num.trim()) return;
@@ -64,6 +67,20 @@ export default function OrderTrackingPublicPage() {
   }, [socket, orderData?.order?._id, orderData?.order?.orderNumber, joinOrderRoom, fetchOrder]);
 
   const order = orderData?.order;
+
+  const handleRequestBill = async () => {
+    if (!order) return;
+    setRequestingBill(true);
+    try {
+      const res = await orderService.requestBillByOrderNumber(order.orderNumber);
+      showToast(res.message, 'success');
+      fetchOrder(order.orderNumber);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not request bill.', 'error');
+    } finally {
+      setRequestingBill(false);
+    }
+  };
 
   return (
     <div className="container page-section" style={{ maxWidth: '780px' }}>
@@ -176,11 +193,22 @@ export default function OrderTrackingPublicPage() {
                 Payment Method: {order.paymentMethod?.toUpperCase()} ({order.paymentStatus})
               </small>
             </div>
-            {orderData.bill && (
-              <button className="btn btn-primary btn-sm" onClick={() => setShowBill(true)}>
-                <Receipt size={15} /> View / Print Bill
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {order.status !== 'cancelled' && (!orderData.bill || orderData.bill.paymentStatus !== 'paid') && (
+                <button
+                  className="btn btn-outline btn-sm"
+                  disabled={requestingBill || order.billRequested}
+                  onClick={handleRequestBill}
+                >
+                  <BellRing size={15} /> {order.billRequested ? 'Bill Requested ✓' : requestingBill ? 'Notifying...' : 'Request Bill'}
+                </button>
+              )}
+              {orderData.bill && (
+                <button className="btn btn-primary btn-sm" onClick={() => setShowBill(true)}>
+                  <Receipt size={15} /> View / Print Bill
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

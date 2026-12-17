@@ -1,6 +1,8 @@
 const Reservation = require('../models/Reservation');
 const Table = require('../models/Table');
 const { generateReservationCode } = require('../utils/codeGenerator');
+const { generateBookingQrDataUrl } = require('../utils/qrHelper');
+const { emitSocketEvent } = require('../sockets');
 
 /**
  * Converts "HH:mm" string into total minutes from midnight.
@@ -65,6 +67,13 @@ const createValidatedReservation = async (payload, user = null) => {
     specialRequests = '',
   } = payload;
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+  if (reservationDate < todayStr) {
+    const err = new Error('Reservation date cannot be in the past.');
+    err.statusCode = 400;
+    throw err;
+  }
+
   const table = await Table.findById(tableId);
   if (!table) {
     const err = new Error('Selected restaurant table was not found.');
@@ -97,11 +106,13 @@ const createValidatedReservation = async (payload, user = null) => {
     throw err;
   }
 
-  // Generate unique reservation code
+  // Generate unique reservation code and booking-specific check-in QR
   let reservationCode = generateReservationCode();
   while (await Reservation.exists({ reservationCode })) {
     reservationCode = generateReservationCode();
   }
+
+  const { qrCodeDataUrl: bookingQrDataUrl } = await generateBookingQrDataUrl(reservationCode);
 
   const reservation = await Reservation.create({
     reservationCode,
@@ -115,10 +126,15 @@ const createValidatedReservation = async (payload, user = null) => {
     timeSlot,
     durationMinutes: Number(durationMinutes),
     specialRequests,
+    bookingQrDataUrl,
     status: 'confirmed',
   });
 
-  return reservation.populate('table', 'tableNumber capacity location status');
+  const populated = await reservation.populate('table', 'tableNumber capacity location status');
+  emitSocketEvent(['role:waiter', 'role:admin'], 'reservation:updated', {
+    reservation: populated,
+  });
+  return populated;
 };
 
 /**

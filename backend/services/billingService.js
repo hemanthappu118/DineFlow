@@ -101,10 +101,15 @@ const generateBillForOrder = async (orderId, options = {}, staffUser = null) => 
       options.discountValue ?? (order.discountAmount > 0 ? order.discountAmount : 0),
   });
 
+  const cleanSplitCount = Math.min(Math.max(parseInt(options.splitCount, 10) || existingBill?.splitCount || 1, 1), 24);
+  const perPersonAmount = round2(amounts.finalAmount / cleanSplitCount);
+
   if (existingBill) {
     Object.assign(existingBill, {
       itemsSnapshot,
       ...amounts,
+      splitCount: cleanSplitCount,
+      perPersonAmount,
       generatedBy: staffUser ? staffUser._id : existingBill.generatedBy,
     });
     await existingBill.save();
@@ -120,6 +125,8 @@ const generateBillForOrder = async (orderId, options = {}, staffUser = null) => 
     customerName: order.guestName || 'Guest',
     itemsSnapshot,
     ...amounts,
+    splitCount: cleanSplitCount,
+    perPersonAmount,
     paymentStatus: 'unpaid',
     generatedBy: staffUser ? staffUser._id : null,
   });

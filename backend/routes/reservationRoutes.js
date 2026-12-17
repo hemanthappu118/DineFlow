@@ -37,7 +37,7 @@ router.post(
   createReservation
 );
 
-router.get('/lookup/:code', lookupReservation);
+router.get('/lookup/:code', optionalAuth, lookupReservation);
 router.patch('/:id/cancel', optionalAuth, cancelReservation);
 
 // Logged-in customer reservations

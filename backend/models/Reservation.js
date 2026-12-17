@@ -73,6 +73,10 @@ const reservationSchema = new mongoose.Schema(
       default: '',
       maxlength: [300, 'Special requests cannot exceed 300 characters'],
     },
+    bookingQrDataUrl: {
+      type: String,
+      default: '',
+    },
   },
   { timestamps: true }
 );

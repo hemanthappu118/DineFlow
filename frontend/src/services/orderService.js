@@ -12,4 +12,8 @@ export const orderService = {
   getKots: (params = {}) => api.get('/orders/kots/all', { params }).then((res) => res.data),
   updateKotStatus: (kotId, status) =>
     api.patch(`/orders/kots/${kotId}/status`, { status }).then((res) => res.data),
+  requestBillById: (id) =>
+    api.post(`/orders/${id}/request-bill`).then((res) => res.data),
+  requestBillByOrderNumber: (orderNumber) =>
+    api.post(`/orders/track/${encodeURIComponent(orderNumber)}/request-bill`).then((res) => res.data),
 };

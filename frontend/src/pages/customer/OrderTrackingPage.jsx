@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Receipt } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Receipt, BellRing } from 'lucide-react';
 import { orderService } from '../../services/orderService';
 import { useSocket } from '../../hooks/useSocket';
+import { useToast } from '../../hooks/useToast';
 import Loader from '../../components/Loader';
 import StatusBadge from '../../components/StatusBadge';
 import OrderStatusStepper from '../../components/OrderStatusStepper';
@@ -13,8 +14,10 @@ export default function OrderTrackingPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showBill, setShowBill] = useState(false);
+  const [requestingBill, setRequestingBill] = useState(false);
 
   const { socket, joinOrderRoom } = useSocket();
+  const { showToast } = useToast();
 
   const fetchOrder = useCallback(() => {
     orderService
@@ -41,7 +44,20 @@ export default function OrderTrackingPage() {
     socket.on('kot:updated', onUpdate);
     socket.on('bill:paid', onUpdate);
 
-    return () => {
+    const handleRequestBill = async () => {
+    setRequestingBill(true);
+    try {
+      const res = await orderService.requestBillById(order._id);
+      showToast(res.message, 'success');
+      fetchOrder();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not request bill.', 'error');
+    } finally {
+      setRequestingBill(false);
+    }
+  };
+
+  return () => {
       socket.off('order:statusUpdated', onUpdate);
       socket.off('kot:updated', onUpdate);
       socket.off('bill:paid', onUpdate);
@@ -52,6 +68,19 @@ export default function OrderTrackingPage() {
   if (!data?.order) return <div className="card">Order not found.</div>;
 
   const { order, kot, bill } = data;
+
+  const handleRequestBill = async () => {
+    setRequestingBill(true);
+    try {
+      const res = await orderService.requestBillById(order._id);
+      showToast(res.message, 'success');
+      fetchOrder();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not request bill.', 'error');
+    } finally {
+      setRequestingBill(false);
+    }
+  };
 
   return (
     <div>
@@ -124,11 +153,22 @@ export default function OrderTrackingPage() {
               {order.discountAmount > 0 ? ` · Saved ₹${Number(order.discountAmount).toFixed(2)}` : ''}
             </small>
           </div>
-          {bill && (
-            <button className="btn btn-primary btn-sm" onClick={() => setShowBill(true)}>
-              <Receipt size={15} /> View / Print Bill ({bill.paymentStatus})
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {order.status !== 'cancelled' && (!bill || bill.paymentStatus !== 'paid') && (
+              <button
+                className="btn btn-outline btn-sm"
+                disabled={requestingBill || order.billRequested}
+                onClick={handleRequestBill}
+              >
+                <BellRing size={15} /> {order.billRequested ? 'Bill Requested ✓' : requestingBill ? 'Notifying...' : 'Request Bill'}
+              </button>
+            )}
+            {bill && (
+              <button className="btn btn-primary btn-sm" onClick={() => setShowBill(true)}>
+                <Receipt size={15} /> View / Print Bill ({bill.paymentStatus})
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

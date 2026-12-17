@@ -93,6 +93,17 @@ const billSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    splitCount: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 24,
+    },
+    perPersonAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     paymentStatus: {
       type: String,
       enum: ['unpaid', 'paid'],

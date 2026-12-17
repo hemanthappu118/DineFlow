@@ -43,7 +43,26 @@ const generateReservationQrDataUrl = async (baseUrlOverride = '') => {
   };
 };
 
+/**
+ * Generates a booking-specific check-in QR code encoding the reservation lookup URL
+ * (kept strictly separate from permanent restaurant table ordering QRs).
+ */
+const generateBookingQrDataUrl = async (reservationCode, baseUrlOverride = '') => {
+  const baseUrl = resolveQrBaseUrl(baseUrlOverride);
+  const lookupUrl = `${baseUrl}/reservation-lookup?code=${encodeURIComponent(reservationCode)}`;
+  const qrCodeDataUrl = await QRCode.toDataURL(lookupUrl, {
+    width: 260,
+    margin: 2,
+    color: {
+      dark: '#0B1120',
+      light: '#FFFFFF',
+    },
+  });
+  return { lookupUrl, qrCodeDataUrl };
+};
+
 module.exports = {
   generateTableQrDataUrl,
   generateReservationQrDataUrl,
+  generateBookingQrDataUrl,
 };

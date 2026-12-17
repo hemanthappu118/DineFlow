@@ -9,6 +9,8 @@ const {
   updateOrderStatus,
   getKots,
   updateKotStatusController,
+  requestBillById,
+  requestBillByOrderNumber,
 } = require('../controllers/orderController');
 const { protect, optionalAuth, authorize } = require('../middleware/auth');
 const { handleValidationErrors } = require('../middleware/validate');
@@ -30,8 +32,10 @@ router.post(
   createOrder
 );
 
-// Public order tracking by orderNumber (supports guest QR customers)
-router.get('/track/:orderNumber', trackOrderByNumber);
+// Public order tracking & guest bill request by orderNumber (supports guest QR customers)
+router.get('/track/:orderNumber', optionalAuth, trackOrderByNumber);
+router.post('/track/:orderNumber/request-bill', optionalAuth, requestBillByOrderNumber);
+router.post('/:id/request-bill', protect, requestBillById);
 
 // Customer own orders
 router.get('/my', protect, authorize('customer', 'admin'), getMyOrders);

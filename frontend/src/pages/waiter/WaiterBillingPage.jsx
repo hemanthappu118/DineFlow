@@ -21,6 +21,7 @@ export default function WaiterBillingPage() {
   const [serviceChargeRate, setServiceChargeRate] = useState(5);
   const [discountType, setDiscountType] = useState('none');
   const [discountValue, setDiscountValue] = useState(0);
+  const [splitCount, setSplitCount] = useState(1);
 
   const [activeBill, setActiveBill] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('upi');
@@ -58,6 +59,7 @@ export default function WaiterBillingPage() {
         serviceChargeRate: Number(serviceChargeRate),
         discountType,
         discountValue: Number(discountValue),
+        splitCount: Number(splitCount),
       });
       setActiveBill(res.bill);
       showToast(res.message, 'success');
@@ -176,6 +178,18 @@ export default function WaiterBillingPage() {
                 />
               </div>
             )}
+
+            <div className="form-group">
+              <label className="form-label">Split Bill (Ways)</label>
+              <input
+                type="number"
+                min={1}
+                max={24}
+                className="form-control"
+                value={splitCount}
+                onChange={(e) => setSplitCount(e.target.value)}
+              />
+            </div>
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={processing || !selectedOrderId}>
@@ -212,6 +226,12 @@ export default function WaiterBillingPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '1.15rem', color: 'var(--accent-gold)', marginTop: '0.45rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.45rem' }}>
                   <span>Final Payable:</span><span>₹{activeBill.finalAmount.toFixed(2)}</span>
                 </div>
+                {Number(activeBill.splitCount) > 1 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', color: '#38bdf8', marginTop: '0.25rem' }}>
+                    <span>Split ({activeBill.splitCount} ways):</span>
+                    <strong>₹{Number(activeBill.perPersonAmount || activeBill.finalAmount / activeBill.splitCount).toFixed(2)} / person</strong>
+                  </div>
+                )}
               </div>
 
               <div className="form-group">

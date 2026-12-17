@@ -8,9 +8,16 @@ const config = require('./config/env');
 const connectDB = require('./config/db');
 const { initSocket } = require('./sockets');
 const { isAllowedOrigin } = require('./utils/networkHelper');
+const {
+  securityHeaders,
+  sanitizeMongoInput,
+  createRateLimiter,
+} = require('./middleware/security');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
+app.disable('x-powered-by');
+app.use(securityHeaders);
 const server = http.createServer(app);
 
 // Initialize Socket.IO with the HTTP server
@@ -29,9 +36,13 @@ app.use(
   })
 );
 
-// Middleware: Parse incoming JSON and URL-encoded payloads
+// Middleware: Parse incoming JSON and URL-encoded payloads + sanitize query operators
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(sanitizeMongoInput);
+
+// API Rate Limiter
+app.use('/api', createRateLimiter({ windowMs: 60 * 1000, max: 400 }));
 
 // Static hosting for uploaded menu item images
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { tableService } from '../../services/tableService';
+import { reservationService } from '../../services/reservationService';
 import { useCart } from '../../hooks/useCart';
 import { useToast } from '../../hooks/useToast';
 
@@ -98,6 +99,25 @@ function parseQrPayload(rawText) {
 
   if (value.toUpperCase() === 'DINEFLOW-RESERVE' || /\/reserve(\?|$)/i.test(value)) {
     return { type: 'reservation', raw: value };
+  }
+
+  // Booking-specific QR (separate from permanent table ordering QR)
+  try {
+    const parsedBookingUrl = new URL(value);
+    if (/\/reservation-lookup/i.test(parsedBookingUrl.pathname)) {
+      const code = parsedBookingUrl.searchParams.get('code');
+      if (code) return { type: 'booking', reservationCode: code.trim().toUpperCase() };
+    }
+  } catch {
+    // Check raw path / booking code below
+  }
+
+  const bookingQueryMatch = value.match(/reservation-lookup\?[^#]*code=([A-Za-z0-9_-]+)/i);
+  if (bookingQueryMatch && bookingQueryMatch[1]) {
+    return { type: 'booking', reservationCode: bookingQueryMatch[1].toUpperCase() };
+  }
+  if (/^RES-[A-Z0-9]{4,12}$/i.test(value)) {
+    return { type: 'booking', reservationCode: value.toUpperCase() };
   }
 
   try {
@@ -214,6 +234,28 @@ export default function QrScannerPage() {
           setValidating(false);
         }
         isProcessingRef.current = false;
+        return;
+      }
+
+      if (parsed.type === 'booking') {
+        try {
+          const res = await reservationService.lookupByCode(parsed.reservationCode);
+          await stopCamera();
+          if (isMountedRef.current) {
+            setScanResult({ type: 'booking', reservation: res.reservation });
+            showToast(`Booking ${res.reservation.reservationCode} verified!`, 'success');
+          }
+        } catch (err) {
+          if (isMountedRef.current) {
+            setScanError(
+              err.response?.data?.message ||
+                `Booking code "${parsed.reservationCode}" was not found.`
+            );
+          }
+        } finally {
+          if (isMountedRef.current) setValidating(false);
+          isProcessingRef.current = false;
+        }
         return;
       }
 
@@ -517,6 +559,46 @@ export default function QrScannerPage() {
             </button>
             <button className="btn btn-outline" onClick={() => startCamera()}>
               <RefreshCw size={15} /> Scan Again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {scanResult?.type === 'booking' && (
+        <div
+          className="card"
+          style={{
+            borderColor: 'rgba(16, 185, 129, 0.5)',
+            background: 'rgba(16, 185, 129, 0.08)',
+            marginBottom: '1.5rem',
+            textAlign: 'center',
+            padding: '2rem 1.5rem',
+          }}
+        >
+          <CalendarCheck size={48} color="#10b981" style={{ margin: '0 auto 0.75rem' }} />
+          <span className="badge badge-info" style={{ marginBottom: '0.5rem' }}>
+            Booking Check-In Pass (Not a Table Menu QR)
+          </span>
+          <h2 style={{ fontSize: '1.6rem', marginBottom: '0.4rem' }}>
+            Booking {scanResult.reservation.reservationCode} Verified
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
+            Guest: <strong>{scanResult.reservation.customerName}</strong> · Table{' '}
+            <strong>{scanResult.reservation.table?.tableNumber || 'Assigned'}</strong> ·{' '}
+            {scanResult.reservation.reservationDate} · {scanResult.reservation.timeSlot} (
+            {scanResult.reservation.partySize} guests)
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button
+              className="btn btn-primary btn-lg"
+              onClick={() =>
+                navigate(`/reservation-lookup?code=${encodeURIComponent(scanResult.reservation.reservationCode)}`)
+              }
+            >
+              View Booking Details <ArrowRight size={18} />
+            </button>
+            <button className="btn btn-outline" onClick={() => startCamera()}>
+              <RefreshCw size={15} /> Scan Another QR
             </button>
           </div>
         </div>

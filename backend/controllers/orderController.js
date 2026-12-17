@@ -2,7 +2,30 @@ const Order = require('../models/Order');
 const KOT = require('../models/KOT');
 const Bill = require('../models/Bill');
 const { createOrderWithKot, updateKotStatus } = require('../services/orderService');
+const { generateBillForOrder } = require('../services/billingService');
 const { emitSocketEvent } = require('../sockets');
+
+const sanitizeTrackedOrder = (orderDoc, reqUser = null) => {
+  const obj = orderDoc.toObject ? orderDoc.toObject() : { ...orderDoc };
+  const isStaff = reqUser && ['admin', 'waiter', 'kitchen'].includes(reqUser.role);
+  const isOwner = reqUser && obj.customer && obj.customer.toString() === reqUser._id.toString();
+  if (!isStaff && !isOwner) {
+    if (obj.guestPhone) {
+      obj.guestPhone = obj.guestPhone.length > 4
+        ? `${'*'.repeat(Math.max(4, obj.guestPhone.length - 4))}${obj.guestPhone.slice(-4)}`
+        : '****';
+    }
+    if (obj.deliveryAddress && obj.deliveryAddress.fullAddress) {
+      obj.deliveryAddress = {
+        city: obj.deliveryAddress.city || '',
+        fullAddress: 'Hidden for guest privacy',
+        pincode: '',
+        landmark: '',
+      };
+    }
+  }
+  return obj;
+};
 
 /**
  * POST /api/orders
@@ -60,7 +83,7 @@ const trackOrderByNumber = async (req, res, next) => {
     const kot = await KOT.findOne({ order: order._id }).select('kotNumber status priority updatedAt');
     const bill = await Bill.findOne({ order: order._id });
 
-    res.json({ success: true, order, kot, bill });
+    res.json({ success: true, order: sanitizeTrackedOrder(order, req.user), kot, bill });
   } catch (error) {
     next(error);
   }
@@ -141,6 +164,21 @@ const updateOrderStatus = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Unauthorized status update.' });
     }
 
+    if (status === 'cancelled') {
+      if (req.user.role === 'kitchen') {
+        return res.status(403).json({
+          success: false,
+          message: 'Kitchen staff cannot cancel orders. Please contact Waiter or Admin.',
+        });
+      }
+      if (order.paymentStatus === 'paid' || order.status === 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot cancel an order that has already been paid or completed.',
+        });
+      }
+    }
+
     order.status = status;
     await order.save();
 
@@ -212,6 +250,87 @@ const updateKotStatusController = async (req, res, next) => {
   }
 };
 
+/**
+ * Shared handler allowing customer/guest to request the final bill for their order,
+ * notifying waiters in real time via Socket.IO.
+ */
+const processBillRequest = async (order, reqUser = null) => {
+  if (order.status === 'cancelled') {
+    const err = new Error('Cannot request a bill for a cancelled order.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const bill = await generateBillForOrder(order._id, {}, reqUser);
+  if (!order.billRequested) {
+    order.billRequested = true;
+    order.billRequestedAt = new Date();
+    await order.save();
+  }
+
+  emitSocketEvent(['role:waiter', 'role:admin', `order:${order._id}`], 'bill:requested', {
+    message: `${order.tableNumber === 'Delivery' || order.tableNumber === 'Takeaway' ? order.tableNumber : `Table ${order.tableNumber}`} requested the bill (${order.orderNumber}).`,
+    orderId: order._id,
+    orderNumber: order.orderNumber,
+    tableNumber: order.tableNumber,
+    bill,
+  });
+
+  return bill;
+};
+
+/**
+ * POST /api/orders/:id/request-bill
+ */
+const requestBillById = async (req, res, next) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    if (
+      req.user.role === 'customer' &&
+      (!order.customer || order.customer.toString() !== req.user._id.toString())
+    ) {
+      return res.status(403).json({ success: false, message: 'Access denied for this order.' });
+    }
+
+    const bill = await processBillRequest(order, req.user);
+    res.json({
+      success: true,
+      message: `Bill ${bill.billNumber} requested. Our waiter has been notified.`,
+      bill,
+      order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/orders/track/:orderNumber/request-bill
+ */
+const requestBillByOrderNumber = async (req, res, next) => {
+  try {
+    const orderNumber = String(req.params.orderNumber || '').trim().toUpperCase();
+    const order = await Order.findOne({ orderNumber });
+    if (!order) {
+      return res.status(404).json({ success: false, message: `Order "${orderNumber}" not found.` });
+    }
+
+    const bill = await processBillRequest(order, req.user || null);
+    res.json({
+      success: true,
+      message: `Bill ${bill.billNumber} requested. Our waiter has been notified.`,
+      bill,
+      order: sanitizeTrackedOrder(order, req.user),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createOrder,
   getMyOrders,
@@ -221,4 +340,6 @@ module.exports = {
   updateOrderStatus,
   getKots,
   updateKotStatusController,
+  requestBillById,
+  requestBillByOrderNumber,
 };

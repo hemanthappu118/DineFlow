@@ -8,10 +8,10 @@ const { generateBillForOrder, recordPaymentForBill } = require('../services/bill
  */
 const generateBill = async (req, res, next) => {
   try {
-    const { orderId, taxRate, serviceChargeRate, discountType, discountValue } = req.body;
+    const { orderId, taxRate, serviceChargeRate, discountType, discountValue, splitCount } = req.body;
     const bill = await generateBillForOrder(
       orderId,
-      { taxRate, serviceChargeRate, discountType, discountValue },
+      { taxRate, serviceChargeRate, discountType, discountValue, splitCount },
       req.user
     );
 

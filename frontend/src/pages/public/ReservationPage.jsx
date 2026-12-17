@@ -136,21 +136,48 @@ export default function ReservationPage() {
             >
               {confirmed.reservationCode}
             </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: '0.5rem',
-                fontSize: '0.88rem',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <div>Table: <strong>{confirmed.table?.tableNumber}</strong></div>
-              <div>Date: <strong>{confirmed.reservationDate}</strong></div>
-              <div>Time: <strong>{confirmed.timeSlot}</strong></div>
-              <div>Guests: <strong>{confirmed.partySize}</strong></div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                  gap: '0.55rem',
+                  fontSize: '0.88rem',
+                  color: 'var(--text-secondary)',
+                  textAlign: 'left',
+                }}
+              >
+                <div>Guest: <strong>{confirmed.customerName}</strong></div>
+                <div>Phone: <strong>{confirmed.customerPhone}</strong></div>
+                <div>Table: <strong>{confirmed.table?.tableNumber} ({confirmed.table?.location || 'Main'})</strong></div>
+                <div>Date &amp; Time: <strong>{confirmed.reservationDate} · {confirmed.timeSlot}</strong></div>
+                <div>Party Size: <strong>{confirmed.partySize} Guests</strong></div>
+                <div>Status: <strong style={{ textTransform: 'capitalize', color: '#10b981' }}>{confirmed.status}</strong></div>
+              </div>
+
+              {confirmed.bookingQrDataUrl && (
+                <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    UNIQUE BOOKING CHECK-IN QR (Distinct from Table Ordering QR)
+                  </div>
+                  <div style={{ background: '#ffffff', padding: '0.65rem', borderRadius: '10px', display: 'inline-block' }}>
+                    <img
+                      src={confirmed.bookingQrDataUrl}
+                      alt={`Booking QR for ${confirmed.reservationCode}`}
+                      style={{ width: '150px', height: '150px' }}
+                    />
+                  </div>
+                  <div style={{ marginTop: '0.6rem' }}>
+                    <a
+                      href={confirmed.bookingQrDataUrl}
+                      download={`DineFlow-Booking-${confirmed.reservationCode}.png`}
+                      className="btn btn-outline btn-sm"
+                    >
+                      Download Booking QR
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <Link
@@ -159,6 +186,11 @@ export default function ReservationPage() {
             >
               View / Manage Booking
             </Link>
+            {user && (
+              <Link to="/customer/reservations" className="btn btn-outline">
+                My Bookings
+              </Link>
+            )}
             <button className="btn btn-outline" onClick={() => setConfirmed(null)}>
               Book Another Table
             </button>

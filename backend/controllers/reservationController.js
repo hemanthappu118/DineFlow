@@ -4,7 +4,25 @@ const {
   createValidatedReservation,
   getTablesAvailabilityForSlot,
 } = require('../services/reservationService');
+const { generateBookingQrDataUrl } = require('../utils/qrHelper');
 const { emitSocketEvent } = require('../sockets');
+
+const maskPhone = (phone = '') => {
+  const digits = String(phone).trim();
+  if (digits.length <= 4) return '****';
+  return `${'*'.repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
+};
+
+const sanitizePublicReservation = (doc, reqUser = null) => {
+  const obj = doc.toObject ? doc.toObject() : { ...doc };
+  const isStaff = reqUser && ['admin', 'waiter'].includes(reqUser.role);
+  const isOwner = reqUser && obj.customer && obj.customer.toString() === reqUser._id.toString();
+  if (!isStaff && !isOwner) {
+    obj.customerPhone = maskPhone(obj.customerPhone);
+    obj.customerEmail = '';
+  }
+  return obj;
+};
 
 /**
  * GET /api/reservations/availability
@@ -68,7 +86,12 @@ const lookupReservation = async (req, res, next) => {
       });
     }
 
-    res.json({ success: true, reservation });
+    if (!reservation.bookingQrDataUrl) {
+      const { qrCodeDataUrl } = await generateBookingQrDataUrl(reservation.reservationCode);
+      reservation.bookingQrDataUrl = qrCodeDataUrl;
+    }
+
+    res.json({ success: true, reservation: sanitizePublicReservation(reservation, req.user) });
   } catch (error) {
     next(error);
   }
@@ -83,6 +106,12 @@ const getMyReservations = async (req, res, next) => {
     const reservations = await Reservation.find({ customer: req.user._id })
       .populate('table', 'tableNumber capacity location')
       .sort({ reservationDate: -1, timeSlot: -1 });
+    for (const r of reservations) {
+      if (!r.bookingQrDataUrl) {
+        const { qrCodeDataUrl } = await generateBookingQrDataUrl(r.reservationCode);
+        r.bookingQrDataUrl = qrCodeDataUrl;
+      }
+    }
     res.json({ success: true, reservations });
   } catch (error) {
     next(error);
@@ -151,11 +180,12 @@ const cancelReservation = async (req, res, next) => {
     reservation.status = 'cancelled';
     await reservation.save();
     await reservation.populate('table', 'tableNumber capacity location status');
+    emitSocketEvent(['role:waiter', 'role:admin'], 'reservation:updated', { reservation });
 
     res.json({
       success: true,
       message: 'Reservation cancelled successfully.',
-      reservation,
+      reservation: sanitizePublicReservation(reservation, req.user),
     });
   } catch (error) {
     next(error);

@@ -163,6 +163,14 @@ const orderSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    billRequested: {
+      type: Boolean,
+      default: false,
+    },
+    billRequestedAt: {
+      type: Date,
+      default: null,
+    },
     // Optional client-generated idempotency key to prevent duplicate order submission
     idempotencyKey: {
       type: String,

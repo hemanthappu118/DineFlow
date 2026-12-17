@@ -35,10 +35,13 @@ const errorHandler = (err, req, res, next) => {
     message = details.join(', ');
   }
 
+  if (statusCode >= 500) {
+    console.error('[Server Error]', err.stack || err.message);
+  }
+
   res.status(statusCode).json({
     success: false,
     message,
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };
 

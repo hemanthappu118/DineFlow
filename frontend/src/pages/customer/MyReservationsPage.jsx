@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, XCircle } from 'lucide-react';
+import { CalendarCheck, XCircle, QrCode } from 'lucide-react';
 import { reservationService } from '../../services/reservationService';
 import { useToast } from '../../hooks/useToast';
 import Loader from '../../components/Loader';
@@ -12,6 +12,7 @@ export default function MyReservationsPage() {
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [qrModal, setQrModal] = useState(null);
   const { showToast } = useToast();
 
   const loadReservations = () => {
@@ -54,10 +55,10 @@ export default function MyReservationsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">My Reservations</h1>
-          <p className="page-subtitle">Manage your upcoming and past table bookings</p>
+          <h1 className="page-title">My Bookings &amp; Reservations</h1>
+          <p className="page-subtitle">Manage your upcoming bookings, check-in QR passes, and past visits</p>
         </div>
-        <Link to="/reserve" className="btn btn-primary btn-sm">New Reservation</Link>
+        <Link to="/reserve" className="btn btn-primary btn-sm">New Booking</Link>
       </div>
 
       <div className="table-wrap">
@@ -81,16 +82,24 @@ export default function MyReservationsPage() {
                 <td>{res.reservationDate} · {res.timeSlot}</td>
                 <td><StatusBadge status={res.status} /></td>
                 <td>
-                  {res.status === 'confirmed' ? (
-                    <button
-                      className="btn btn-danger btn-sm"
-                      onClick={() => setCancelTarget(res)}
-                    >
-                      <XCircle size={14} /> Cancel
-                    </button>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)' }}>—</span>
-                  )}
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    {res.bookingQrDataUrl && (
+                      <button
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setQrModal(res)}
+                      >
+                        <QrCode size={14} /> Booking QR
+                      </button>
+                    )}
+                    {res.status === 'confirmed' && (
+                      <button
+                        className="btn btn-danger btn-sm"
+                        onClick={() => setCancelTarget(res)}
+                      >
+                        <XCircle size={14} /> Cancel
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -106,6 +115,32 @@ export default function MyReservationsPage() {
         onConfirm={handleConfirmCancel}
         onCancel={() => setCancelTarget(null)}
       />
+
+      {qrModal && (
+        <div className="modal-backdrop" onClick={() => setQrModal(null)}>
+          <div className="modal-card" style={{ maxWidth: '380px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginBottom: '0.35rem' }}>Booking Pass · {qrModal.reservationCode}</h3>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+              Table {qrModal.table?.tableNumber} · {qrModal.reservationDate} · {qrModal.timeSlot}
+            </p>
+            <div style={{ background: '#ffffff', padding: '0.75rem', borderRadius: '10px', display: 'inline-block', marginBottom: '1rem' }}>
+              <img src={qrModal.bookingQrDataUrl} alt={`Booking QR ${qrModal.reservationCode}`} style={{ width: '180px', height: '180px' }} />
+            </div>
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
+              <a
+                href={qrModal.bookingQrDataUrl}
+                download={`DineFlow-Booking-${qrModal.reservationCode}.png`}
+                className="btn btn-primary btn-sm"
+              >
+                Download PNG
+              </a>
+              <button className="btn btn-outline btn-sm" onClick={() => setQrModal(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

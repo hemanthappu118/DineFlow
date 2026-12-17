@@ -39,9 +39,14 @@ export default function WaiterDashboard() {
       showToast(payload?.message || 'An order is READY to serve!', 'success', 6000);
       loadData();
     };
+    const handleBillRequest = (payload) => {
+      showToast(payload?.message || 'Customer requested the bill!', 'warning', 7000);
+      loadData();
+    };
 
     socket.on('order:new', handleNew);
     socket.on('order:ready', handleReady);
+    socket.on('bill:requested', handleBillRequest);
     socket.on('order:statusUpdated', loadData);
     socket.on('table:updated', loadData);
     socket.on('bill:paid', loadData);
@@ -49,6 +54,7 @@ export default function WaiterDashboard() {
     return () => {
       socket.off('order:new', handleNew);
       socket.off('order:ready', handleReady);
+      socket.off('bill:requested', handleBillRequest);
       socket.off('order:statusUpdated', loadData);
       socket.off('table:updated', loadData);
       socket.off('bill:paid', loadData);
