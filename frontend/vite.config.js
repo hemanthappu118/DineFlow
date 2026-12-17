@@ -30,7 +30,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
-    port: 5173,
+    port: parseInt(process.env.VITE_PORT, 10) || 5173,
     https: resolveHttpsConfig(),
     proxy: {
       '/api': {

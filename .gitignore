@@ -24,6 +24,12 @@ backend/uploads/*
 !backend/uploads/dishes/
 !backend/uploads/seed/
 
+# TLS Certificates & Private Keys (local dev HTTPS)
+frontend/certs/
+*.pem
+*.key
+*.crt
+
 # OS & Editor
 .DS_Store
 Thumbs.db

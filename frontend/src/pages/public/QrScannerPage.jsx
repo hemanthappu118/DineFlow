@@ -162,7 +162,7 @@ export default function QrScannerPage() {
         // Ignore stop errors if already stopped
       }
       // Allow any pending HTMLMediaElement.play() microtask to settle before removing <video>
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       try {
         await instance.clear();
       } catch {
