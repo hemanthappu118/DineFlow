@@ -133,9 +133,19 @@ Created safely by `npm run seed` (with bcrypt-hashed passwords; never used in pr
   - `DINE10` — 10% off on orders ≥ ₹499
   - `WELCOME50` — ₹50 off on orders ≥ ₹299
 
-## QR Code Camera Scanning Note
-- Camera-based QR scanning (`/scan`) uses `html5-qrcode` via `navigator.mediaDevices.getUserMedia`.
-- Modern mobile and desktop browsers require **HTTPS** (or `http://localhost`) to grant camera permission. If testing without a camera or over plain HTTP LAN IP, use the **Scan QR Image File** upload or **Manual QR Code Fallback** right on `/scan`.
+## Website Routes
+
+- **Public:** `/` (Home), `/menu` & `/menu/:id` (Digital Menu & Dish Details), `/scan` & `/scan/:qrIdentifier` (QR Scanner & Direct Table Scan), `/reserve` & `/reservation-lookup`, `/track`, `/login`, `/register`
+- **Customer:** `/customer`, `/customer/orders`, `/customer/reservations`, `/customer/bills`, `/cart`, `/checkout`
+- **Waiter:** `/waiter`, `/waiter/tables`, `/waiter/orders`, `/waiter/billing`
+- **Kitchen:** `/kitchen` (KOT Display & Status Progression)
+- **Admin:** `/admin`, `/admin/menu`, `/admin/categories`, `/admin/tables`, `/admin/qr`, `/admin/reservations`, `/admin/staff`, `/admin/inventory`, `/admin/orders`, `/admin/reports`
+
+## QR Code Camera Scanning & HTTPS / LAN Configuration
+- Camera-based QR scanning (`/scan`) uses `html5-qrcode` with serialized start/stop lifecycle guards (React 19 StrictMode safe), rear-camera preference, multi-camera selector, duplicate-scan cooldown, and error classification for permission denial, busy camera, and unsupported contexts.
+- Modern mobile and desktop browsers require **HTTPS** (or `http://localhost`) for `navigator.mediaDevices.getUserMedia`.
+  - **Over plain HTTP LAN (`http://<LAN-IP>:5173`):** Phones can scan printed table QRs directly using their native Camera app (which opens `/scan/<qrIdentifier>`), or use **Scan QR Image File** / **Manual QR Code Fallback** on `/scan`.
+  - **Optional HTTPS LAN Dev Mode:** Generate local certificates (e.g. with `mkcert`) into `frontend/certs/key.pem` & `cert.pem`, set `VITE_HTTPS=true` in `frontend/.env`, and set `FRONTEND_HTTPS=true` in `backend/.env` so mobile browser cameras work directly over LAN HTTPS.
 
 ---
 
@@ -148,9 +158,11 @@ node tests/integrationTest.js
 node tests/e2eSocketTest.mjs
 ```
 
+See [TESTING_REPORT.md](docs/TESTING_REPORT.md) for verified test suites and known limitations.
+
 ---
 
 ## Known Limitations & External Configuration Notes
 
 - **Simulated Payments**: Online UPI/Card checkout and Waiter payment collection run in **Academic Test Mode** (`isSimulated: true`) with an explicit test verification modal. To accept real payments in production, integrate a payment gateway SDK (e.g., Razorpay or Stripe) and set `PAYMENT_GATEWAY_KEY` / webhook secret in `backend/.env`.
-- **External Image URLs & Local Fallback**: Seeded menu items link to verified dish photographs on Wikimedia Commons (`Special:FilePath`) with `onError` fallback to `/uploads/seed/fallback.svg`; admin-uploaded dish photos save to `backend/uploads/`.
+- **Dish Imagery & Fallback**: Seeded dishes use locally cached `/uploads/dishes/*.jpg` assets (with `onError` fallback to `/uploads/seed/fallback.svg`); admin-uploaded dish photos save to `backend/uploads/`.

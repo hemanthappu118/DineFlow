@@ -1,47 +1,44 @@
 # DineFlow – Testing & Verification Report
 
 **Test Date:** 2026-12-17  
-**Environment:** Windows · Node.js `v26.14.0` · MongoDB `v9.0.9` (`127.0.0.1:27017/dineflow`) · Vite `6.4.6`
+**Environment:** Windows · Node.js `v26.14.0` · MongoDB `v9.0.9` (`127.0.0.1:27017/dineflow`) · Vite `6.4.6` · Google Chrome (Playwright)
 
 ---
 
-## 1. Automated Verification Summary
+## 1. Automated Backend & Build Verification
 
 | Test Suite | Scope | Result |
 | :--- | :--- | :--- |
-| `npm run build` (`frontend`) | React 19 + Vite production bundle compilation (`html5-qrcode` + all role portals) | **PASSED** (`0` errors, 1780 modules built in `7.37s`) |
-| `node tests/integrationTest.js` | Health, 4-role JWT login, RBAC `401`/`403`, Table QR & Reservation QR (`/api/tables/qr-reservation`), slot availability (`/api/reservations/availability`), 14 categories & 133+ dishes filtering, reservation capacity & overlap checks, QR order + auto-KOT + KOT progression, billing + simulated payment + table release, delivery address + promo + unverified payment guard, inventory guard, MongoDB analytics | **PASSED** (10/10 assertions) |
-| `node tests/e2eSocketTest.mjs` | Live Socket.IO rooms (`order:new` to Kitchen, `order:ready` to Waiter, `order:statusUpdated` to Guest), simulated Cash payment closing `T-03`, Multer multipart PNG upload & cleanup, Vite dev proxy | **PASSED** (6/6 checks) |
-| `qr_security_test.mjs` | Unauthenticated/Customer/Waiter/Kitchen RBAC blocks on Table & QR endpoints (`401`/`403`), unique `qrIdentifier` & QR PNGs across all 8 tables, Admin create & regenerate QR uniqueness, `404` invalid QR guard, `200` valid QR resolution, Reservation QR validation | **PASSED** (6/6 checks) |
+| `npm run build` (`frontend`) | React 19 + Vite production bundle compilation | **PASSED** (`0` errors, `1780` modules) |
+| `node tests/integrationTest.js` | Health, 4-role JWT login, RBAC `401`/`403`, Table QR & Reservation QR, slot availability, 14 categories & 133+ dishes filtering, reservation capacity & overlap checks, QR order + auto-KOT + KOT progression, billing + simulated payment + table release, delivery guards, inventory & MongoDB analytics | **PASSED** (10/10 assertions) |
+| `node tests/e2eSocketTest.mjs` | Live Socket.IO rooms (`order:new`, `order:ready`, `order:statusUpdated`), simulated Cash payment closing `T-03`, Multer multipart image upload & cleanup, Vite dev proxy | **PASSED** (6/6 checks) |
+| `qr_security_test.mjs` | Unauthenticated/Customer/Waiter/Kitchen RBAC blocks (`401`/`403`), unique QR IDs & PNGs across all tables, Admin create & regenerate QR uniqueness, `404` invalid QR guard | **PASSED** (6/6 checks) |
+| `all_tables_qr_verify.mjs` | Unique QR IDs, PNGs, and `GET /api/tables/qr/:id` resolution across all 8 tables (`T-01`–`T-06`, `VIP-01`, `VIP-02`), invalid QR order rejection (`400`), `T-05` order → KOT → Kitchen → Waiter Serve → Card bill → table reset | **PASSED** (3/3 checks) |
 
 ---
 
-## 2. Real-Browser E2E Verification Summary (`http://localhost:5173/`)
+## 2. Chrome Camera & Full Portal Verification (`http://localhost:5173`)
 
-Verified directly in Chromium across Desktop and Mobile (`375×812`) viewports with zero console errors or unexpected HTTP `>=400` failures:
+### QR Scanner Camera Lifecycle (`camera_qr_test.mjs`)
+- **Simulated WebRTC Camera Stream (`--use-fake-device-for-media-stream`)**:
+  - Verified live `<video>` stream initializes cleanly (`1` live video track, `640×480`, `readyState: 4`) without React 19 StrictMode `Could not start video source` collisions.
+  - Verified **Pause Camera** stops all `MediaStreamTrack`s, **Enable Camera** resumes streaming, and navigating away to `/menu` and back to `/scan` cleanly stops & restarts camera streams with `0` uncaught page errors or unhandled `AbortError`s.
+  - Verified **Image Upload QR Scan** (`table-t01-qr.png`) stops active camera and decodes `TBL-T01-QR` → `Table T-01 Verified` → redirects to `/menu` with `Table T-01` active.
+  - Verified Reservation QR (`DINEFLOW-RESERVE`) and Invalid QR (`INVALID-QR-9999`) UI handling.
+  - Verified LAN HTTP `/scan` displays HTTPS/`localhost` camera requirement message and still decodes QR images cleanly.
+- **Camera Permission Denial Mode**:
+  - Verified denied `getUserMedia` permission renders actionable guidance (`"Camera permission was denied..."`) with retry and Image/Manual fallbacks.
 
-- **Workflow A – Admin QR Generation, Print Modal & LAN Target Sync (`/admin/qr`)**:
-  - Verified Reservation QR (`DINEFLOW-RESERVE`) and 8 distinct Table QR cards (`T-01`–`T-06`, `VIP-01`, `VIP-02`) with PNG download and newly added Print QR Card modal (`Print` button).
-  - Verified `"QR Target Host URL"` LAN detection badge and `"Sync Table QRs"` button refreshing all 8 table QR PNGs cleanly (`HTTP 200`).
-- **QR Scanner & Invalid Code Guards (`/scan` & `/scan/INVALID-QR-999`)**:
-  - Verified camera fallback handling renders cleanly without crashing when no webcam hardware stream is available (`Enable Camera`, Image File upload, and Manual fallback).
-  - Verified manual invalid QR (`INVALID-QR-999`) returns `404` and displays `"Invalid or unrecognized table QR code."`; direct `/scan/INVALID-QR-999` renders `"Invalid Table QR Code"`.
-  - Verified client-side QR PNG decoding (`Html5Qrcode.scanFile`) using `table-t01-qr.png` resolves `TBL-T01-QR` to `"Table T-01 Verified"`.
-- **Workflow B & C – Customer Menu → Cart → Checkout → Kitchen KOT → Waiter Serve**:
-  - Verified `/menu` preserves `Table T-01` context banner, added `Butter Garlic Naan` (`₹55.00`), updated quantity to `2` (`₹110.00`) with special instruction `"Less spicy QA"`, and placed Dine-In Cash order `ORD-91838D29` (`KOT-9183812F`, `BILL-91860CC7`, total `₹121.00` including 5% GST + 5% service charge).
-  - Verified Kitchen (`/kitchen`) progressed `KOT-9183812F` `Pending → Preparing → Ready` and Waiter (`/waiter/orders`) marked `ORD-91838D29` as `Served`.
-- **Workflow D – Reservation QR Flow, Lookup & Cancellation (`/reserve?source=qr`, `/reservation-lookup`)**:
-  - Booked `T-02` for `2` guests (`RES-EBBB14` and follow-up `RES-1DF273`), verified lookup, phone verification, and cancellation modal.
-  - Verified post-fix that cancelling a reservation preserves populated table details (`Table: T-02 (indoor)` instead of empty parentheses `()`).
-- **Workflow E – Automated Billing & Table Release Fix (`/waiter/billing`, `/waiter/tables`)**:
-  - Placed follow-up `T-01` Dine-In order (`ORD-55396065`, `BILL-55410BD4`, `₹60.50`), confirmed simulated Cash payment (`PAY-33502ADF`) with `"Close dining session & mark table Available"` checked, and verified `/waiter/tables` automatically released `T-01` back to `Available`.
-- **Workflow F – Admin Menu CRUD & Mobile Responsiveness (`/admin`, `/admin/menu`, `375×812`)**:
-  - Verified `/admin` analytics cards and charts render real MongoDB aggregates; verified full `/admin/menu` create (`"QA Test Dish Temp"`, `134/134`), price edit (`₹199 → ₹249`), and delete (`133/133`).
-  - Verified `375×812` mobile viewport produces `0` horizontal overflow on `/`, `/menu`, `/admin`, and `/admin/menu`.
+### All 34 Route & Mobile Responsiveness Checks (`full_portals_check.mjs`)
+- **Public (6 routes):** `/`, `/menu` (`133` dish images loaded, `0` broken), `/reserve`, `/reservation-lookup`, `/track`, `/register` — **PASSED**.
+- **Customer (6 routes):** `/customer`, `/customer/orders`, `/customer/reservations`, `/customer/bills`, `/cart`, `/checkout` — **PASSED**.
+- **Kitchen (1 route) & Waiter (4 routes):** `/kitchen`, `/waiter`, `/waiter/tables`, `/waiter/orders`, `/waiter/billing` — **PASSED**.
+- **Admin (10 routes):** `/admin`, `/admin/menu` (`133` images), `/admin/categories`, `/admin/tables`, `/admin/qr` (`9` QRs rendered), `/admin/reservations`, `/admin/staff`, `/admin/inventory`, `/admin/orders`, `/admin/reports` — **PASSED**.
+- **Mobile `375×812` (7 routes):** `/`, `/menu`, `/scan`, `/reserve`, `/waiter/tables`, `/admin`, `/admin/qr` — **PASSED** (`scrollWidth === 375`, `0` console errors, `0` 404s, `0` 5xx errors).
 
 ---
 
-## 3. Limitations / Hardware Not Tested
+## 3. Not Physically Tested / Remaining Limitations
 
-- **Physical Mobile Optical Camera Lens & HTTPS Camera Permissions**: Live optical webcam/phone-camera lens scanning could not be exercised inside the headless Chromium environment (`Html5Qrcode.scanFile` PNG upload and camera error/fallback handling were verified instead). Live camera scanning on mobile devices requires HTTPS or `http://localhost` (LAN HTTP URLs work via QR link/manual/image scan, or require HTTPS for camera `getUserMedia`).
-- **Simulated Payments**: Cash, Card, and UPI payment confirmations run in Academic Test Mode (`isSimulated: true`) without a live external payment gateway.
+- **Physical Phone / Webcam Optical Lens & HTTPS Domain**: Verified via Chromium fake media stream, permission-denial context, and `Html5Qrcode.scanFile` QR PNG decoding rather than a physical optical camera lens on an HTTPS phone deployment (`VITE_HTTPS=true` / `FRONTEND_HTTPS=true` config added for HTTPS LAN testing).
+- **Simulated Payments**: Cash, Card, and UPI confirmations record simulated transactions (`isSimulated: true`) for academic demonstration.

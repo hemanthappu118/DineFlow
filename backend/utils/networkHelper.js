@@ -60,7 +60,8 @@ const getLanClientUrl = () => {
   const lanIp = getLanIp();
   if (!lanIp) return null;
   const port = getFrontendPort();
-  return port === '80' || port === '443' ? `http://${lanIp}` : `http://${lanIp}:${port}`;
+  const proto = process.env.FRONTEND_HTTPS === 'true' ? 'https' : 'http';
+  return port === '80' || port === '443' ? `${proto}://${lanIp}` : `${proto}://${lanIp}:${port}`;
 };
 
 /**
