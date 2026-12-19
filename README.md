@@ -192,3 +192,22 @@ See [TESTING_REPORT.md](docs/TESTING_REPORT.md) for executed tests, browser chec
 1. Set `NODE_ENV=production`, a strong random `JWT_SECRET`, production `MONGODB_URI` (MongoDB Atlas), `CLIENT_URL`, `QR_BASE_URL=https://yourdomain.com`, and `CORS_ORIGINS` in `backend/.env`.
 2. Set `VITE_API_URL` and `VITE_SOCKET_URL` to your production HTTPS API domain, then build the frontend (`npm run build` in `frontend/`).
 3. Serve frontend & backend behind HTTPS (required for browser `getUserMedia` camera scanning on mobile devices).
+
+
+
+---
+
+
+## 🎥 Project Demonstration Video
+
+Watch the complete DineFlow Smart Restaurant Management System demonstration:
+
+[▶ Watch DineFlow Demo Video](https://drive.google.com/file/d/1LkrHHRRA_qpFpA_RQgY-zN_8tPqaAoze/view?usp=drive_link)
+
+The demonstration covers:
+- Customer Module
+- Kitchen Staff Module
+- Waiter Module
+- Administrator Module
+- System Architecture and Technology Stack
+- Testing and Security
